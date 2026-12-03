@@ -1,0 +1,43 @@
+# Dépendances
+node_modules/
+.pnp/
+.pnp.js
+
+# Build
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Base de données locale du projet
+.pgdata/
+*.pgdata
+pgadmin/
+
+# Stockage privé
+var/storage/
+var/reports/
+uploads/
+
+# Tests
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vitest/
+
+# Outils
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
