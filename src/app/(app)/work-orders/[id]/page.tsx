@@ -179,8 +179,13 @@ export default async function WorkOrderDetailPage({
                     <tbody className="divide-y divide-line">
                       {equipment.map((item) => (
                         <tr key={item.id}>
-                          <td className="px-5 py-3 font-mono text-xs font-bold text-navy-950">
-                            {item.internalRef}
+                          <td className="px-5 py-3">
+                            <Link
+                              href={`/equipment/${item.id}`}
+                              className="font-mono text-xs font-bold text-brand-700 hover:underline"
+                            >
+                              {item.internalRef}
+                            </Link>
                           </td>
                           <td className="px-5 py-3 text-xs text-muted">{item.categoryName}</td>
                           <td className="px-5 py-3 text-xs text-muted">{item.locationNote ?? "—"}</td>

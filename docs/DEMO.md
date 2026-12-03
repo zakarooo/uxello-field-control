@@ -39,6 +39,17 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 3. **Statistiques** : montrer la distinction entre avancement des interventions et conformité.
 4. **Rapports** : expliquer que le PDF sera livré au lot 5 et qu'aucun faux rapport n'est présenté.
 
+## Scénario 4 — Patrimoine et document (5 minutes)
+
+1. **Connexion administrateur**.
+2. **Clients & sites** : ouvrir « Laiterie du Val Clair (fictif) ».
+3. **Site de production Val Clair** : montrer les bâtiments, zones et équipements.
+4. **SPR-VAL-001** : montrer la fiche équipement, le QR code et l'historique.
+5. **Document privé** : télécharger le plan fictif et vérifier qu'il passe par `/api/documents/...`.
+6. **Ajouter un document** : téléverser un fichier texte fictif, constater le message de succès.
+7. **QR code** : ouvrir `/e/qr-spr-val-001` et vérifier la redirection vers la fiche équipement.
+8. **Technicien** : vérifier qu'il peut consulter l'équipement de son périmètre mais pas le modifier ni accéder à `/clients/new`.
+
 ## Scénarios prévus aux lots suivants
 
 ### Sprinkler — du contrôle au rapport

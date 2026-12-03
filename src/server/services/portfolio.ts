@@ -141,10 +141,10 @@ export async function getSiteOptions(actor: Actor): Promise<SiteOption[]> {
 }
 
 export async function getEquipmentCategoryOptions(): Promise<
-  Array<{ code: string; name: string }>
+  Array<{ id: string; code: string; name: string }>
 > {
   return db
-    .select({ code: equipmentCategories.code, name: equipmentCategories.name })
+    .select({ id: equipmentCategories.id, code: equipmentCategories.code, name: equipmentCategories.name })
     .from(equipmentCategories)
     .orderBy(equipmentCategories.family, equipmentCategories.name);
 }

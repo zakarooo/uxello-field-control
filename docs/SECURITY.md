@@ -47,6 +47,18 @@
 - Données de démonstration entièrement fictives.
 - Aucun logo ou document officiel Uxello.
 
+### Documents privés
+
+- Stockage hors de `public/`, sous `var/storage/<organisation>/<uuid>.<ext>`.
+- Taille limitée à 10 Mo et corps Server Action limité à 12 Mo.
+- Types autorisés : PDF, JPEG, PNG, WebP, TXT.
+- Vérification de la signature binaire (magic bytes) en plus du type MIME déclaré.
+- Nom de fichier assaini, clé de stockage aléatoire, pas de chemin fourni par le client.
+- Empreinte SHA-256 enregistrée en base.
+- Téléchargement via `/api/documents/[id]` après contrôle de session, d'organisation et de périmètre site.
+- En-têtes `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
+- Téléchargement journalisé dans l'audit.
+
 ### Requêtes et rendu
 
 - Drizzle ORM avec requêtes paramétrées.
@@ -59,15 +71,15 @@
 
 | Sujet | Statut | Lot cible |
 |---|---|---|
-| Téléversement privé de photos/documents | Modèle prêt, upload non implémenté | Lot 1 |
-| Vérification MIME et magic bytes | Non implémenté | Lot 1 |
+| Téléversement privé de photos/documents | **Implémenté (lot 1)** | Lot 1 |
+| Vérification MIME et magic bytes | **Implémenté (lot 1)** | Lot 1 |
+| Antivirus sur fichiers | Non implémenté | Selon cible de déploiement |
 | CSP stricte et en-têtes de sécurité complets | Non implémenté | Lot sécurité transverse |
 | Téléchargement PDF authentifié | Tables prêtes | Lot 5 |
 | Signature électronique simple | Tables et libellés prêts | Lot 5 |
 | PWA et stockage hors ligne | Non implémenté | Lot 6 |
 | Chiffrement des données IndexedDB | À décider | Lot 6 |
 | MFA / SSO | Non implémenté | Hors périmètre prototype |
-| Antivirus sur fichiers | Non implémenté | Selon cible de déploiement |
 | Sauvegarde automatisée et test de restauration | Procédure à définir | Avant déploiement |
 
 ## Modèle de menace simplifié

@@ -59,6 +59,35 @@ Le taux de réalisation mesure l'avancement des interventions. Il ne mesure **pa
 | Statistiques | Indicateurs disponibles et axes prévus |
 | Administration | Utilisateurs, rôles, permissions et audit récent |
 
+## Clients, sites et patrimoine (lot 1)
+
+Les rôles disposant des permissions de gestion peuvent :
+
+- créer et modifier un client ;
+- créer et modifier un site, avec informations d'accès ;
+- ajouter un bâtiment, une zone et un contact ;
+- créer et modifier un équipement, avec rattachement site/bâtiment/zone.
+
+Les autres rôles conservent un accès en lecture selon leur périmètre.
+
+### QR code
+
+Chaque équipement possède un QR code opaque. Après connexion, scanner le QR code ouvre la fiche de l'équipement si celui-ci est dans le périmètre de l'utilisateur. Le QR peut être téléchargé depuis la fiche équipement.
+
+### Documents privés
+
+Les gestionnaires d'équipement peuvent téléverser un document (PDF, JPEG, PNG, WebP ou TXT, 10 Mo maximum). Le fichier est stocké hors de `public/`, contrôlé par type et signature binaire, puis téléchargeable uniquement par les utilisateurs autorisés.
+
+Le lot 1 ne permet pas encore de supprimer ou remplacer un document.
+
+### Historique équipement
+
+La fiche équipement agrège :
+
+- les interventions liées ;
+- les anomalies détectées ;
+- les documents téléversés.
+
 ## Fiche intervention
 
 La fiche est en lecture seule dans le lot 0. Elle montre :

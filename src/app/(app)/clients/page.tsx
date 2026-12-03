@@ -9,11 +9,13 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  LinkButton,
   PageHeader,
 } from "@/components/ui";
 import { parseListFilters } from "@/lib/filters";
 import { formatDate } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, requireActor } from "@/server/auth/actor";
 import { getClientsOverview } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -41,10 +43,15 @@ export default async function ClientsPage({
         title="Clients & sites"
         description="Établissements, sites et locaux suivis dans votre périmètre. Les données affichées sont entièrement fictives."
         actions={
-          <Badge tone="neutral">
-            {customerCount} client{customerCount > 1 ? "s" : ""} · {sites.length} site
-            {sites.length > 1 ? "s" : ""}
-          </Badge>
+          <>
+            <Badge tone="neutral">
+              {customerCount} client{customerCount > 1 ? "s" : ""} · {sites.length} site
+              {sites.length > 1 ? "s" : ""}
+            </Badge>
+            {can(actor, PERMISSIONS.CUSTOMER_MANAGE) ? (
+              <LinkButton href="/clients/new">Nouveau client</LinkButton>
+            ) : null}
+          </>
         }
       />
 
@@ -114,10 +121,14 @@ export default async function ClientsPage({
                 <tbody className="divide-y divide-line">
                   {sites.map((site) => (
                     <tr key={site.id} className="transition hover:bg-navy-50/40">
-                      <td className="px-5 py-3 font-semibold text-navy-950">{site.customerName}</td>
+                      <td className="px-5 py-3 font-semibold text-navy-950">
+                        <Link href={`/clients/${site.customerId}`} className="hover:text-brand-700 hover:underline">
+                          {site.customerName}
+                        </Link>
+                      </td>
                       <td className="px-5 py-3">
                         <Link
-                          href={`/work-orders?site=${site.id}`}
+                          href={`/sites/${site.id}`}
                           className="font-semibold text-brand-700 hover:underline"
                         >
                           {site.name}

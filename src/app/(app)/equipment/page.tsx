@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Boxes, CircleAlert } from "lucide-react";
 import { ListFilterBar } from "@/components/list-filter-bar";
 import {
@@ -8,12 +9,14 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  LinkButton,
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
 import { parseListFilters } from "@/lib/filters";
 import { formatDate } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, requireActor } from "@/server/auth/actor";
 import {
   getEquipmentCategoryOptions,
   getEquipmentList,
@@ -56,7 +59,14 @@ export default async function EquipmentPage({
         eyebrow="Patrimoine"
         title="Équipements et installations"
         description="Fiche patrimoniale synthétique des équipements visibles dans votre périmètre. Les QR codes, documents et historiques détaillés arriveront au lot 1."
-        actions={<Badge tone="neutral">{items.length} équipement(s)</Badge>}
+        actions={
+          <>
+            <Badge tone="neutral">{items.length} équipement(s)</Badge>
+            {can(actor, PERMISSIONS.EQUIPMENT_MANAGE) ? (
+              <LinkButton href="/equipment/new">Nouvel équipement</LinkButton>
+            ) : null}
+          </>
+        }
       />
 
       <ListFilterBar
@@ -151,8 +161,13 @@ export default async function EquipmentPage({
                 <tbody className="divide-y divide-line">
                   {items.map((item) => (
                     <tr key={item.id} className="transition hover:bg-navy-50/40">
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-bold text-navy-950">
-                        {item.internalRef}
+                      <td className="whitespace-nowrap px-5 py-3">
+                        <Link
+                          href={`/equipment/${item.id}`}
+                          className="font-mono text-xs font-bold text-brand-700 hover:underline"
+                        >
+                          {item.internalRef}
+                        </Link>
                       </td>
                       <td className="px-5 py-3">
                         <p className="font-semibold text-navy-900">{item.categoryName}</p>

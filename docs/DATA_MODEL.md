@@ -45,7 +45,7 @@ Un utilisateur peut avoir plusieurs memberships. Le lot 0 sélectionne le premie
 | `attachments` | Métadonnées de fichiers privés (nom, type, taille, SHA-256) |
 | `equipment_documents` | Lien équipement ↔ document |
 
-Les documents ne sont pas encore téléversés dans le lot 0. Le modèle et le stockage privé sont préparés pour le lot 1.
+Les documents sont stockés hors de `public/`, sous `var/storage/`, avec une clé aléatoire et une empreinte SHA-256. Le lot 1 implémente l'upload, le téléchargement authentifié et le rattachement à un équipement.
 
 ## Référentiel métier
 
@@ -119,7 +119,7 @@ La signature prévue est une **signature électronique simple**, non qualifiée.
 
 Toute évolution du schéma doit passer par `npm run db:generate`, puis une migration relue et testée. Les migrations sont rejouées depuis zéro sur la base TEST avant chaque campagne d'intégration.
 
-Le seed DEMO est déterministe et fictif. Il refuse `APP_ENV=production`. Il crée une organisation `demo-protect`, deux business units, trois clients, quatre sites et les données de démonstration décrites dans le README.
+Le seed DEMO est déterministe et fictif. Il refuse `APP_ENV=production`. Il crée une organisation `demo-protect`, deux business units, trois clients, quatre sites et les données de démonstration décrites dans le README. Il crée également le fichier texte fictif associé au document du local sprinkler.
 
 ## Évolutions prévues
 

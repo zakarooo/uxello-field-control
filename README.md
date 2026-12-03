@@ -5,7 +5,7 @@ Prototype de gestion, contrôle et validation d'interventions de protection ince
 > **Prototype indépendant – non affilié à Uxello ou VINCI Energies.**
 > Les procédures, seuils et données présents dans ce dépôt sont fictifs et doivent être validés par des experts métier.
 
-## État livré — Lot 0
+## État livré — Lots 0 et 1
 
 Le lot 0 met en place :
 
@@ -19,9 +19,18 @@ Le lot 0 met en place :
 - Des listes en lecture seule : clients/sites, patrimoine, interventions, anomalies, procédures.
 - Une fiche d'intervention avec statut, équipements, anomalies, validations et points d'arrêt.
 - Une administration (utilisateurs, rôles, audit) réservée à l'administrateur.
-- Des tests unitaires, d'intégration et E2E réellement exécutés.
 
-Les modules d'écriture, checklists, PDF, PWA et hors ligne sont prévus dans les lots suivants.
+Le lot 1 ajoute :
+
+- La création et la modification de clients, sites, bâtiments, zones et contacts.
+- La création et la modification d'équipements avec rattachement site/bâtiment/zone.
+- Un QR code opaque par équipement et une route de scan `/e/[token]`.
+- Le téléversement de documents privés (PDF, JPEG, PNG, WebP, TXT) avec contrôle MIME, signature et empreinte SHA-256.
+- Le téléchargement authentifié des documents, hors de `public/`.
+- L'historique par équipement : interventions, anomalies et documents.
+- Des tests unitaires, d'intégration et E2E supplémentaires.
+
+Les modules checklists, PDF, PWA et hors ligne sont prévus dans les lots suivants.
 
 ## Démarrage rapide
 
@@ -70,8 +79,7 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run test:unit` | Tests unitaires Vitest |
 | `npm run test:integration` | Réinitialise la base de test, applique les migrations et exécute les tests d'intégration |
 | `npm run test:e2e` | Tests Playwright sur Chromium |
-| `npm run verify` | Chaîne complète typecheck + lint + tests + build + E2E |
-| `npm run db:bootstrap` | Initialise le cluster PostgreSQL isolé |
+| `npm run verify` | Chaîne complète typecheck + lint + tests + build + E2E || `npm run db:bootstrap` | Initialise le cluster PostgreSQL isolé |
 | `npm run db:start` / `npm run db:stop` | Démarre / arrête le cluster isolé |
 | `npm run db:generate` | Génère une migration Drizzle |
 | `npm run db:migrate` | Applique les migrations |
@@ -88,6 +96,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Rapport de tests](docs/TEST_REPORT.md)
 - [Limites connues](docs/LIMITATIONS.md)
 - [Rapport de livraison lot 0](docs/LOT_0_REPORT.md)
+- [Rapport de livraison lot 1](docs/LOT_1_REPORT.md)
 
 ## Avertissements
 

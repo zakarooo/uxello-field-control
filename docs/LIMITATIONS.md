@@ -2,13 +2,10 @@
 
 ## Périmètre fonctionnel
 
-Le lot 0 est une tranche verticale de pilotage, pas l'application complète.
+Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents.
 
-Non encore développé :
+Encore non développé :
 
-- CRUD clients, sites, bâtiments, zones et équipements.
-- Téléversement et consultation de documents/photos.
-- QR codes et page publique/terrain d'équipement.
 - Édition des procédures et du référentiel.
 - Moteur de checklists et exécution terrain.
 - Saisie des mesures et des photos.
@@ -20,6 +17,17 @@ Non encore développé :
 - PWA, mode hors ligne, synchronisation et résolution de conflits.
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
+
+## Limites du lot 1
+
+- Les documents peuvent être téléversés et téléchargés, mais pas encore supprimés ni remplacés depuis l'interface.
+- Le stockage est local (`var/storage`) et ne convient pas à un déploiement multi-instances.
+- Aucun antivirus n'est branché sur les fichiers.
+- Les QR codes sont opaques et aléatoires, mais pas signés cryptographiquement.
+- L'historique équipement est une vue agrégée ; il n'existe pas encore de table d'événements dédiée.
+- Les photos d'équipement ne disposent pas encore de galerie ou de miniatures.
+- Les imports en masse et les pièces jointes d'anomalies ne sont pas disponibles.
+- Un changement de site dans le formulaire équipement ne recharge pas dynamiquement les bâtiments/zones ; l'action serveur rejette une localisation incohérente.
 
 ## Sécurité
 

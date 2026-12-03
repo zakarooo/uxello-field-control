@@ -34,6 +34,8 @@ PostgreSQL 15
 | `src/lib` | Permissions, libellés, filtres, validation d'environnement, utilitaires |
 | `src/server/auth` | Session, chargement de l'acteur, policies et périmètre |
 | `src/server/services` | Requêtes métier et agrégations |
+| `src/server/storage` | Stockage privé local des documents |
+| `src/server/actions` | Server Actions de connexion et de gestion du patrimoine |
 | `src/server/audit.ts` | Journal d'audit chaîné |
 | `drizzle` | Migrations SQL versionnées |
 | `scripts` | Bootstrap PostgreSQL, migrations, seed, préparation des tests |
@@ -115,6 +117,17 @@ Les conditions sont appliquées dans les requêtes SQL, jamais uniquement dans l
 
 Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un trigger bloque également `UPDATE` et `DELETE`, y compris pour le rôle migrateur. La remise à zéro DEMO utilise `TRUNCATE`, réservé au rôle migrateur.
 
+## Patrimoine, QR codes et documents (lot 1)
+
+- Les clients, sites, bâtiments, zones, contacts et équipements sont créés via des Server Actions protégées par permission et périmètre.
+- Les options d'entité et de client sont filtrées par business unit autorisée.
+- La localisation d'un équipement (bâtiment/zone) est vérifiée côté serveur pour appartenir au site choisi.
+- Chaque équipement possède un `qr_token` opaque (UUID) ; `/e/[token]` résout l'équipement après authentification et contrôle de périmètre.
+- Le QR est généré côté serveur en data URL PNG et peut être téléchargé.
+- Les documents sont stockés sous `var/storage/`, hors de `public/`, avec clé aléatoire et empreinte SHA-256.
+- L'upload vérifie la taille, le MIME, la signature binaire et le périmètre. Le téléchargement passe par `/api/documents/[id]` avec contrôle d'accès et audit.
+- L'historique équipement agrège les interventions, anomalies et documents.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
@@ -127,13 +140,14 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 
 ## Tests
 
-- **Unitaires** : permissions, rôles, parsing des filtres.
-- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif.
-- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion.
+- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires.
+- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé.
 - La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
 
 ## Limites d'architecture du lot 0
 
-- Pas encore de couche d'API publique versionnée : les pages sont rendues côté serveur et les mutations sensibles futures passeront par des Server Actions ou Route Handlers avec la même politique.
-- Le stockage de fichiers privés, la génération PDF, la PWA et la synchronisation sont prévus dans les lots suivants.
+- Pas encore de couche d'API publique versionnée : les pages sont rendues côté serveur et les mutations sensibles passent par des Server Actions avec la même politique.
+- La génération PDF, la PWA et la synchronisation sont prévues dans les lots suivants.
+- Le stockage local des documents doit être remplacé par un stockage objet privé avant un déploiement multi-instances.
 - Le choix d'organisation active est simplifié : premier membership de l'utilisateur. Une sélection multi-organisations sera ajoutée si nécessaire.

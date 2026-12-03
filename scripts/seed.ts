@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { loadEnvFile } from "node:process";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -678,6 +680,14 @@ async function seed() {
     documentType: "plan",
     title: "Plan d'accès fictif du local sprinkler",
   });
+
+  const demoDocumentPath = path.join(process.cwd(), "var", "storage", "demo", "plan-acces-fictif.txt");
+  await mkdir(path.dirname(demoDocumentPath), { recursive: true });
+  await writeFile(
+    demoDocumentPath,
+    "Document fictif de démonstration. Aucune donnée client réelle.\n",
+    "utf8",
+  );
 
   console.log("Seed DEMO terminé.");
   console.log(`Organisation : Démo Protect Incendie (fictif) — ${WORK_ORDERS.length} interventions, ${ANOMALIES_COUNT} anomalies.`);
