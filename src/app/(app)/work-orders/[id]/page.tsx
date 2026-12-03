@@ -1,0 +1,351 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  ArrowLeft,
+  Boxes,
+  CalendarDays,
+  ClipboardCheck,
+  DoorOpen,
+  Flame,
+  ListChecks,
+  ShieldAlert,
+  UserRound,
+} from "lucide-react";
+import { WorkOrderStepper } from "@/components/work-order-stepper";
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  DefinitionItem,
+  EmptyState,
+  InlineNotice,
+  LinkButton,
+  PageHeader,
+  StatusBadge,
+} from "@/components/ui";
+import {
+  ANOMALY_STATUS_LABELS,
+  WORK_ORDER_TYPE_LABELS,
+  formatDate,
+  formatDateTime,
+  labelFor,
+} from "@/lib/labels";
+import { requireActor } from "@/server/auth/actor";
+import { getWorkOrderDetail } from "@/server/services/portfolio";
+
+export const metadata: Metadata = {
+  title: "Fiche intervention",
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function WorkOrderDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const actor = await requireActor();
+  const { id } = await params;
+  const detail = await getWorkOrderDetail(actor, id);
+
+  if (!detail) notFound();
+
+  const { workOrder, equipment, assignments, anomalies, validations, stopPoints } = detail;
+  const blockingStopPoints = stopPoints.filter((point) => point.blocking && point.status !== "released");
+  const openCriticalAnomalies = anomalies.filter(
+    (anomaly) => anomaly.severity === "critical" && !["validated", "closed"].includes(anomaly.status),
+  );
+  const pendingValidations = validations.filter((validation) => validation.decision === "pending");
+
+  return (
+    <>
+      <div className="mb-4">
+        <Link
+          href="/work-orders"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-navy-950"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Retour aux interventions
+        </Link>
+      </div>
+
+      <PageHeader
+        eyebrow={workOrder.reference}
+        title={workOrder.title}
+        description={`${workOrder.customerName} · ${workOrder.siteName}`}
+        actions={
+          <>
+            <StatusBadge kind="work-order" value={workOrder.status} />
+            <StatusBadge kind="priority" value={workOrder.priority} />
+          </>
+        }
+      />
+
+      <Card className="mb-4">
+        <CardContent>
+          <WorkOrderStepper status={workOrder.status} />
+        </CardContent>
+      </Card>
+
+      <div className="mb-4 space-y-3">
+        {blockingStopPoints.length > 0 ? (
+          <InlineNotice
+            tone="danger"
+            title={`${blockingStopPoints.length} point(s) d'arrêt bloquant(s) non levé(s)`}
+          >
+            La progression et la clôture de cette intervention restent bloquées tant que les points
+            d&apos;arrêt obligatoires ne sont pas levés avec une preuve.
+          </InlineNotice>
+        ) : null}
+        {openCriticalAnomalies.length > 0 ? (
+          <InlineNotice tone="danger" title={`${openCriticalAnomalies.length} anomalie(s) critique(s) ouverte(s)`}>
+            La clôture de l&apos;intervention ne résoudra pas ces anomalies. Une validation explicite
+            et une preuve de résolution sont requises.
+          </InlineNotice>
+        ) : null}
+        {pendingValidations.length > 0 ? (
+          <InlineNotice tone="warning" title={`${pendingValidations.length} validation(s) en attente`}>
+            L&apos;intervention ne peut pas être considérée comme validée avant la décision du
+            niveau de validation concerné.
+          </InlineNotice>
+        ) : null}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle description="Informations de planification et de rattachement.">
+                Informations générales
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <DefinitionItem label="Client">{workOrder.customerName}</DefinitionItem>
+                <DefinitionItem label="Site">{workOrder.siteName}</DefinitionItem>
+                <DefinitionItem label="Entité">{workOrder.businessUnitName ?? "—"}</DefinitionItem>
+                <DefinitionItem label="Type">
+                  {labelFor(WORK_ORDER_TYPE_LABELS, workOrder.type)}
+                </DefinitionItem>
+                <DefinitionItem label="Responsable">
+                  {workOrder.responsibleName ?? "Non affecté"}
+                </DefinitionItem>
+                <DefinitionItem label="Date prévue">{formatDate(workOrder.scheduledDate)}</DefinitionItem>
+                <DefinitionItem label="Début réel">{formatDateTime(workOrder.startedAt)}</DefinitionItem>
+                <DefinitionItem label="Fin réelle">{formatDateTime(workOrder.completedAt)}</DefinitionItem>
+                <DefinitionItem label="Procédure applicable">
+                  {workOrder.procedureReference ? (
+                    <span>
+                      {workOrder.procedureReference}
+                      {workOrder.procedureVersion ? ` · v${workOrder.procedureVersion}` : ""}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </DefinitionItem>
+              </dl>
+              {workOrder.description ? (
+                <p className="mt-5 border-t border-line pt-4 text-sm leading-6 text-muted">
+                  {workOrder.description}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Équipements rattachés à l'ordre de travail.">
+                Équipements concernés
+              </CardTitle>
+              <Badge tone="neutral">{equipment.length}</Badge>
+            </CardHeader>
+            <CardContent className="px-0 pb-0 pt-2">
+              {equipment.length === 0 ? (
+                <EmptyState title="Aucun équipement rattaché" icon={<Boxes className="size-5" />} />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-sm">
+                    <thead>
+                      <tr className="border-y border-line bg-navy-50/60 text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
+                        <th scope="col" className="px-5 py-2.5">Référence</th>
+                        <th scope="col" className="px-5 py-2.5">Famille</th>
+                        <th scope="col" className="px-5 py-2.5">Localisation</th>
+                        <th scope="col" className="px-5 py-2.5">État</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {equipment.map((item) => (
+                        <tr key={item.id}>
+                          <td className="px-5 py-3 font-mono text-xs font-bold text-navy-950">
+                            {item.internalRef}
+                          </td>
+                          <td className="px-5 py-3 text-xs text-muted">{item.categoryName}</td>
+                          <td className="px-5 py-3 text-xs text-muted">{item.locationNote ?? "—"}</td>
+                          <td className="px-5 py-3">
+                            <StatusBadge kind="equipment" value={item.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Anomalies rattachées à cette intervention.">
+                Anomalies
+              </CardTitle>
+              <Badge tone={openCriticalAnomalies.length > 0 ? "danger" : "neutral"}>
+                {anomalies.length}
+              </Badge>
+            </CardHeader>
+            <CardContent className="px-0 pb-0 pt-2">
+              {anomalies.length === 0 ? (
+                <EmptyState title="Aucune anomalie rattachée" icon={<ShieldAlert className="size-5" />} />
+              ) : (
+                <ul className="divide-y divide-line">
+                  {anomalies.map((anomaly) => (
+                    <li key={anomaly.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] font-bold text-muted">{anomaly.reference}</p>
+                        <p className="mt-0.5 text-sm font-semibold text-navy-950">{anomaly.title}</p>
+                        <p className="mt-1 text-xs text-muted">
+                          {labelFor(ANOMALY_STATUS_LABELS, anomaly.status)} · échéance{" "}
+                          {formatDate(anomaly.dueDate)}
+                        </p>
+                      </div>
+                      <StatusBadge kind="severity" value={anomaly.severity} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle description="Techniciens et encadrants affectés.">Affectations</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {assignments.length === 0 ? (
+                <p className="text-sm text-muted">Aucune affectation enregistrée.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {assignments.map((assignment) => (
+                    <li key={assignment.userId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="flex size-8 items-center justify-center rounded-full bg-navy-50 text-navy-600">
+                        <UserRound className="size-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-navy-950">{assignment.name}</p>
+                        <p className="text-[10px] text-muted">{assignment.roleOnJob}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Décisions de validation enregistrées.">Validations</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {validations.length === 0 ? (
+                <p className="text-sm text-muted">Aucune validation enregistrée.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {validations.map((validation) => (
+                    <li key={validation.id} className="rounded-lg border border-line px-3 py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold uppercase tracking-wide text-navy-800">
+                          {validation.level.replaceAll("_", " ")}
+                        </p>
+                        <StatusBadge kind="validation" value={validation.decision} />
+                      </div>
+                      <p className="mt-1 text-xs text-muted">
+                        {validation.validatorName ?? "Validateur non renseigné"} ·{" "}
+                        {formatDateTime(validation.decidedAt)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Opérations sensibles et remises en service.">
+                Points d&apos;arrêt
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {stopPoints.length === 0 ? (
+                <p className="text-sm text-muted">Aucun point d&apos;arrêt.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {stopPoints.map((point) => (
+                    <li key={point.id} className="rounded-lg border border-line px-3 py-2.5">
+                      <p className="text-sm font-semibold text-navy-950">{point.label}</p>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <StatusBadge kind="stop-point" value={point.status} />
+                        {point.blocking ? <Badge tone="warning">Bloquant</Badge> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Périmètre de ce prototype.">Exécution terrain</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs leading-5 text-muted">
+              <p className="flex items-start gap-2">
+                <ListChecks className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
+                Le moteur de checklists, les mesures, photos et signatures sera livré au lot 3.
+              </p>
+              <p className="flex items-start gap-2">
+                <ClipboardCheck className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
+                La présente fiche est en lecture seule et ne remplace pas une validation métier.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-4 text-xs text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarDays className="size-3.5 text-brand-600" aria-hidden="true" />
+          Dernière mise à jour : {formatDateTime(workOrder.updatedAt)}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <DoorOpen className="size-3.5 text-brand-600" aria-hidden="true" />
+          {workOrder.siteName}
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-danger-600">
+          <Flame className="size-3.5" aria-hidden="true" />
+          Données fictives
+        </span>
+      </div>
+
+      <div className="mt-4">
+        <LinkButton href="/work-orders" variant="secondary" size="sm">
+          Retour à la liste
+        </LinkButton>
+      </div>
+    </>
+  );
+}

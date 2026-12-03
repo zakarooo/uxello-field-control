@@ -1,0 +1,130 @@
+# Modèle de données — V1
+
+Le schéma complet est défini dans `src/db/schema.ts` et versionné dans `drizzle/`.
+
+## Principes
+
+- Clés primaires UUID (`gen_random_uuid()`) sauf identités better-auth en `text`.
+- Horodatages `timestamptz` avec `created_at` / `updated_at`.
+- Suppression logique par `archived_at` pour les données de référentiel sensibles.
+- Contraintes `CHECK`, clés étrangères et index explicites.
+- Migration `0000_initial_schema` : structure.
+- Migration `0001_audit_and_procedure_guards` : triggers et privilèges.
+- Migration `0002_archived_procedure_immutability` : immutabilité des versions archivées.
+
+## Organisation et identité
+
+| Table | Rôle |
+|---|---|
+| `organizations` | Organisation racine, mode DEMO |
+| `business_units` | Entités / agences |
+| `users` | Identité, fonction, téléphone, statut |
+| `sessions` | Sessions better-auth |
+| `accounts` | Comptes credential better-auth (hash du mot de passe) |
+| `verifications` | Vérifications temporaires better-auth |
+| `roles` | 10 rôles métier, niveau hiérarchique |
+| `permissions` | Permissions `resource:action` |
+| `role_permissions` | Association rôle / permission |
+| `memberships` | Utilisateur ↔ organisation ↔ business unit |
+| `membership_roles` | Rôles portés par un membership |
+| `user_site_assignments` | Sites explicitement affectés à un utilisateur |
+
+Un utilisateur peut avoir plusieurs memberships. Le lot 0 sélectionne le premier membership actif comme organisation courante.
+
+## Clients et patrimoine
+
+| Table | Rôle |
+|---|---|
+| `customers` | Clients, rattachés à une organisation et une entité |
+| `sites` | Établissements / sites, avec informations d'accès |
+| `buildings` | Bâtiments d'un site |
+| `zones` | Zones / locaux techniques d'un bâtiment |
+| `contacts` | Contacts client, éventuellement par site |
+| `equipment_categories` | Familles et catégories d'équipements |
+| `equipment` | Fiche patrimoniale, référence interne, QR token, état |
+| `attachments` | Métadonnées de fichiers privés (nom, type, taille, SHA-256) |
+| `equipment_documents` | Lien équipement ↔ document |
+
+Les documents ne sont pas encore téléversés dans le lot 0. Le modèle et le stockage privé sont préparés pour le lot 1.
+
+## Référentiel métier
+
+| Table | Rôle |
+|---|---|
+| `procedures` | Procédure logique, référence et famille |
+| `procedure_versions` | Versions successives, statut et dates |
+| `procedure_steps` | Étapes, critères et exigences (mesure, photo, signature) |
+
+Statuts : `draft`, `in_review`, `validated`, `published`, `archived`.
+
+Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution.
+
+## Interventions et exécution
+
+| Table | Rôle |
+|---|---|
+| `work_orders` | Ordre de travail, type, statut, priorité, planification |
+| `work_order_assignments` | Affectations utilisateur / rôle sur l'intervention |
+| `work_order_equipment` | Équipements concernés |
+| `checklists` | Instance de checklist rattachée à une version de procédure |
+| `checklist_items` | Points de contrôle générés (snapshot) |
+| `checklist_responses` | Résultat, justification, commentaire, horodatage |
+| `measurement_thresholds` | Seuils configurables, avec source et validation expert |
+| `measurements` | Valeur, unité, instrument, résultat, technicien |
+
+Types d'intervention : préventive, corrective, dépannage, travaux, vérification périodique, mise en service.
+
+Résultats de contrôle : `conforme`, `non_conforme`, `non_applicable`, `non_teste`.
+
+`NON_TESTE` n'est jamais compté comme conforme. Les résultats `NON_APPLICABLE` et `NON_TESTE` exigent une justification.
+
+Aucun seuil réglementaire n'est fourni par défaut. Un seuil non validé ne permet pas de calculer une conformité.
+
+## Qualité et sécurité
+
+| Table | Rôle |
+|---|---|
+| `anomalies` | Anomalie, gravité, priorité, détection, échéance, preuve de résolution |
+| `corrective_actions` | Action corrective, responsable, échéance, statut |
+| `authorizations` | Opération sensible : neutralisation, inhibition, essai, remise en service |
+| `stop_points` | Point d'arrêt bloquant et preuve de levée |
+
+Une anomalie critique ne peut passer à `validated` ou `closed` sans `resolution_validated_by` et `resolution_evidence`. La clôture d'une intervention ne modifie pas automatiquement les anomalies.
+
+Un point d'arrêt `released` exige `released_by`, `released_at` et `proof`.
+
+## Validation et restitution
+
+| Table | Rôle |
+|---|---|
+| `validations` | Décision par niveau (technicien, chef d'équipe, responsable, vérificateur…) |
+| `signatures` | Preuve de signature simple, hash, IP, user-agent |
+| `reports` | Rapport logique par intervention |
+| `report_versions` | Version PDF, snapshot, SHA-256, archivage |
+| `notifications` | Notifications applicatives |
+| `audit_logs` | Journal append-only chaîné |
+| `sync_operations` | Idempotence de la synchronisation hors ligne |
+
+La signature prévue est une **signature électronique simple**, non qualifiée. Elle ne doit pas être présentée comme une signature légale qualifiée.
+
+## Index et contraintes notables
+
+- Unicité : `organizations.slug`, `users.email`, `(organization_id, code)` pour clients/sites, `(organization_id, reference)` pour interventions/procédures/anomalies.
+- Index : statut et date des interventions, site, business unit, responsable, échéances des actions correctives, sévérité des anomalies.
+- `sync_operations` : unique `(user_id, client_operation_id)`.
+- `checklist_responses` : unique par point de contrôle.
+- `report_versions` : unique `(report_id, version_number)`.
+
+## Migration et seed
+
+Toute évolution du schéma doit passer par `npm run db:generate`, puis une migration relue et testée. Les migrations sont rejouées depuis zéro sur la base TEST avant chaque campagne d'intégration.
+
+Le seed DEMO est déterministe et fictif. Il refuse `APP_ENV=production`. Il crée une organisation `demo-protect`, deux business units, trois clients, quatre sites et les données de démonstration décrites dans le README.
+
+## Évolutions prévues
+
+- Tables de liaison pour photos d'anomalies et pièces jointes de réponses.
+- Historique d'états des interventions (`work_order_events`) pour une timeline détaillée.
+- Modèle de stockage objet et politique de rétention.
+- Jetons QR signés avec expiration.
+- Journal de synchronisation côté client et résolution de conflits.

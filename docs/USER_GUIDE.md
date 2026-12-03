@@ -1,0 +1,98 @@
+# Guide utilisateur — Lot 0
+
+## Se connecter
+
+1. Ouvrir `/login`.
+2. Saisir un compte de démonstration, par exemple `admin@demo.local`.
+3. Mot de passe : `Demo!2026`.
+4. Valider « Se connecter ».
+
+Les comptes et les données sont fictifs. Le bandeau supérieur rappelle en permanence que le prototype est indépendant et non affilié à Uxello ou VINCI Energies.
+
+## Comprendre le périmètre
+
+Chaque utilisateur ne voit que les données autorisées par :
+
+- son rôle ;
+- son organisation ;
+- son entité (business unit) ;
+- ses sites affectés ;
+- ses interventions affectées.
+
+Exemples :
+
+- **Administrateur** : toutes les données de l'organisation, administration et audit.
+- **Responsable d'affaires** : interventions de son entité, clients et patrimoine associés.
+- **Technicien** : uniquement les interventions qui lui sont affectées. Il ne voit pas les autres interventions du même site.
+- **Responsable du site client** : uniquement les sites qui lui sont affectés, sans création d'anomalie ni administration.
+
+Une ressource hors périmètre renvoie une page 404 ; une page interdite renvoie une page 403.
+
+## Tableau de bord
+
+Le tableau de bord affiche :
+
+- le nombre d'interventions ;
+- les interventions planifiées ou affectées ;
+- les interventions en cours ;
+- les interventions en attente de validation ;
+- le taux de réalisation ;
+- les anomalies ouvertes ;
+- les anomalies critiques ;
+- les actions correctives en retard.
+
+Les filtres permettent de choisir la période, le client, le site, l'activité et le responsable. Les indicateurs sont calculés côté serveur à partir de la base.
+
+Le taux de réalisation mesure l'avancement des interventions. Il ne mesure **pas** la conformité des contrôles ni la conformité globale d'une installation.
+
+## Navigation
+
+| Écran | Contenu du lot 0 |
+|---|---|
+| Clients & sites | Liste des sites visibles, équipements et anomalies ouvertes |
+| Patrimoine | Inventaire des équipements et états |
+| Interventions | Liste filtrée des ordres de travail |
+| Fiche intervention | Statut, progression, informations, équipements, anomalies, affectations, validations et points d'arrêt |
+| Anomalies | Registre, gravité, statut, échéance |
+| Procédures | Référentiel versionné, mentions fictives |
+| Rapports | Écran d'attente du lot 5, sans faux rapport |
+| Statistiques | Indicateurs disponibles et axes prévus |
+| Administration | Utilisateurs, rôles, permissions et audit récent |
+
+## Fiche intervention
+
+La fiche est en lecture seule dans le lot 0. Elle montre :
+
+- l'étape du workflow ;
+- les alertes de point d'arrêt bloquant et d'anomalie critique ;
+- les équipements concernés ;
+- les affectations ;
+- les validations ;
+- les points d'arrêt.
+
+L'exécution des contrôles, les photos et les signatures seront ajoutées au lot 3.
+
+## Anomalies critiques
+
+Une anomalie critique ne peut pas être considérée comme résolue par la simple clôture de l'intervention. Elle exige une résolution explicite, un validateur et une preuve.
+
+## Administration
+
+Accessible uniquement à l'administrateur général :
+
+- liste des utilisateurs, rôles et entités ;
+- nombre de permissions par rôle ;
+- journal d'audit récent.
+
+Le journal d'audit est append-only. Il ne peut pas être modifié ou supprimé depuis l'interface.
+
+## Se déconnecter
+
+Le bouton de déconnexion est en haut à droite. La session est fermée côté serveur et l'action est journalisée.
+
+## Bonnes pratiques de démonstration
+
+- Ne jamais saisir de données personnelles ou clients réelles.
+- Ne pas présenter les procédures ou seuils comme réglementaires.
+- Conserver la mention « Prototype indépendant » visible.
+- Pour réinitialiser les données : `npm run db:seed`.

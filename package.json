@@ -1,0 +1,55 @@
+{
+  "name": "uxello-field-control",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototype indépendant de gestion et contrôle des interventions de protection incendie",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:bootstrap": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-bootstrap.ps1",
+    "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-start.ps1",
+    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-stop.ps1",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run",
+    "test:integration": "tsx scripts/test-db-setup.ts && vitest run --config vitest.integration.config.ts",
+    "test:e2e": "playwright test",
+    "verify": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "lucide-react": "1.87.0",
+    "next": "16.5.0",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/turbopack": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "dotenv": "18.0.10",
+    "drizzle-kit": "0.31.11",
+    "eslint": "10.16.0",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

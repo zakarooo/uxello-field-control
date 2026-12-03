@@ -5,12 +5,93 @@ Prototype de gestion, contrôle et validation d'interventions de protection ince
 > **Prototype indépendant – non affilié à Uxello ou VINCI Energies.**
 > Les procédures, seuils et données présents dans ce dépôt sont fictifs et doivent être validés par des experts métier.
 
-## État du projet
+## État livré — Lot 0
 
-Le développement suit des lots successifs. Le lot 0 met en place le socle technique,
-l'authentification, le contrôle d'accès, la base de données et une première tranche
-verticale du tableau de bord et de la navigation.
+Le lot 0 met en place :
 
-## Démarrage
+- Une application Next.js 16 / React 19 / TypeScript strict.
+- Une base PostgreSQL 15 isolée, avec migrations versionnées et contraintes métier.
+- Une authentification par sessions et un RBAC à 10 rôles.
+- Un périmètre d'accès par organisation, entité, site et affectation.
+- Un journal d'audit append-only avec chaîne de hash.
+- Un design system original, responsive et accessible.
+- Un tableau de bord connecté à de vraies agrégations SQL.
+- Des listes en lecture seule : clients/sites, patrimoine, interventions, anomalies, procédures.
+- Une fiche d'intervention avec statut, équipements, anomalies, validations et points d'arrêt.
+- Une administration (utilisateurs, rôles, audit) réservée à l'administrateur.
+- Des tests unitaires, d'intégration et E2E réellement exécutés.
 
-Voir `docs/INSTALLATION.md` après la livraison du lot 0.
+Les modules d'écriture, checklists, PDF, PWA et hors ligne sont prévus dans les lots suivants.
+
+## Démarrage rapide
+
+Prérequis : Node.js ≥ 22.12, npm, binaires PostgreSQL 15.
+
+```powershell
+npm install
+npm run db:bootstrap   # crée le cluster isolé, les rôles, les bases et .env.local
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Ouvrir <http://localhost:3000>.
+
+Le cluster PostgreSQL du projet écoute sur le port **55432** et vit dans `.pgdata/`. Il ne touche pas au service PostgreSQL existant sur le port 5432.
+
+### Comptes de démonstration
+
+Mot de passe commun : `Demo!2026`.
+
+| Compte | Rôle |
+|---|---|
+| `admin@demo.local` | Administrateur général |
+| `qse@demo.local` | Responsable méthodes / QSE |
+| `directeur@demo.local` | Directeur d'entité |
+| `affaires@demo.local` | Responsable d'affaires |
+| `conducteur@demo.local` | Conducteur de travaux |
+| `chantier@demo.local` | Chef de chantier |
+| `chef@demo.local` | Chef d'équipe |
+| `technicien@demo.local` | Technicien |
+| `verificateur@demo.local` | Vérificateur |
+| `client@demo.local` | Responsable du site client |
+
+Les comptes et données sont **entièrement fictifs**.
+
+## Scripts
+
+| Commande | Rôle |
+|---|---|
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production |
+| `npm run start` | Serveur de production |
+| `npm run typecheck` | Vérification TypeScript |
+| `npm run lint` | ESLint |
+| `npm run test:unit` | Tests unitaires Vitest |
+| `npm run test:integration` | Réinitialise la base de test, applique les migrations et exécute les tests d'intégration |
+| `npm run test:e2e` | Tests Playwright sur Chromium |
+| `npm run verify` | Chaîne complète typecheck + lint + tests + build + E2E |
+| `npm run db:bootstrap` | Initialise le cluster PostgreSQL isolé |
+| `npm run db:start` / `npm run db:stop` | Démarre / arrête le cluster isolé |
+| `npm run db:generate` | Génère une migration Drizzle |
+| `npm run db:migrate` | Applique les migrations |
+| `npm run db:seed` | Réinitialise les données DEMO fictives |
+
+## Documentation
+
+- [Installation](docs/INSTALLATION.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Modèle de données](docs/DATA_MODEL.md)
+- [Sécurité](docs/SECURITY.md)
+- [Guide utilisateur du lot 0](docs/USER_GUIDE.md)
+- [Parcours de démonstration](docs/DEMO.md)
+- [Rapport de tests](docs/TEST_REPORT.md)
+- [Limites connues](docs/LIMITATIONS.md)
+- [Rapport de livraison lot 0](docs/LOT_0_REPORT.md)
+
+## Avertissements
+
+- Aucun logo, visuel ou document officiel Uxello n'est utilisé.
+- Aucun seuil réglementaire n'est inventé : les seuils de mesure restent non configurés tant qu'ils ne sont pas validés par un expert.
+- La signature électronique prévue est une **signature simple**, non qualifiée.
+- Les données de démonstration ne doivent jamais être remplacées par des données clients réelles.

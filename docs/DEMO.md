@@ -1,0 +1,73 @@
+# Parcours de démonstration — Lot 0
+
+## Préparation
+
+```powershell
+npm run db:start
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
+
+## Scénario 1 — Pilotage et qualité (5 minutes)
+
+1. **Connexion administrateur** : `admin@demo.local`.
+2. **Tableau de bord** : montrer les 14 interventions, le taux de réalisation, les anomalies critiques et les actions en retard.
+3. **Filtrer** : choisir l'agence ou un site, puis une période de 30 jours. Les indicateurs et l'activité récente se recalculent.
+4. **Ouvrir une intervention** : cliquer sur `WO-2026-0005` « Défaut de supervision sur la centrale SSI ».
+5. **Montrer les alertes** : anomalie critique ouverte, point d'arrêt bloquant, validation en attente.
+6. **Ouvrir les anomalies** : filtrer sur `Critique`, montrer `ANO-2026-001`.
+7. **Administration** : montrer les 10 rôles, les permissions et le journal d'audit contenant la connexion.
+8. **Anomalie critique** : expliquer qu'elle ne peut pas être fermée par la clôture de l'intervention, et qu'une preuve + validation sont exigées.
+
+## Scénario 2 — Terrain et périmètre (5 minutes)
+
+1. **Connexion technicien** : `technicien@demo.local`.
+2. **Tableau de bord** : 4 interventions affectées seulement.
+3. **Interventions** : vérifier que les interventions non affectées du même site ne sont pas visibles.
+4. **Tenter `/admin`** : accès refusé (403).
+5. **Connexion responsable client** : `client@demo.local`.
+6. **Clients & sites** : seul le site « Résidence Les Tilleuls (fictif) » est visible.
+7. **Tenter une intervention d'un autre site** : elle n'est pas accessible.
+
+## Scénario 3 — Référentiel (3 minutes)
+
+1. **Connexion QSE** : `qse@demo.local`.
+2. **Procédures** : montrer les versions publiées et la mention « Exemple fictif – validation métier requise ».
+3. **Statistiques** : montrer la distinction entre avancement des interventions et conformité.
+4. **Rapports** : expliquer que le PDF sera livré au lot 5 et qu'aucun faux rapport n'est présenté.
+
+## Scénarios prévus aux lots suivants
+
+### Sprinkler — du contrôle au rapport
+
+1. Sélectionner un site et son patrimoine.
+2. Ouvrir un ordre de travail sprinkler.
+3. Affecter un technicien.
+4. Générer la checklist depuis la procédure et sa version.
+5. Saisir les contrôles, une mesure et une photo.
+6. Déclarer une anomalie.
+7. Créer une action corrective.
+8. Faire valider par le responsable.
+9. Générer le PDF et consulter l'historique.
+
+### Désenfumage — autorisation et point d'arrêt
+
+1. Ouvrir une intervention de désenfumage.
+2. Demander une autorisation de neutralisation.
+3. Renseigner les mesures compensatoires.
+4. Lever le point d'arrêt avec preuve.
+5. Réaliser les essais et la remise en service.
+6. Valider et générer le rapport.
+
+Ces deux parcours seront exécutables lorsque les lots 2 à 5 seront livrés. Le lot 0 fournit les données, le modèle et les invariants nécessaires.
+
+## Remise à zéro
+
+```powershell
+npm run db:seed
+```
+
+Le seed recrée l'organisation fictive `demo-protect`. Ne jamais utiliser cette commande sur une base contenant des données réelles.

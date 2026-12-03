@@ -1,0 +1,139 @@
+# Architecture
+
+## Vue d'ensemble
+
+```text
+Navigateur
+  └─ React Server Components + composants clients ciblés
+        │
+        ▼
+Next.js 16 — App Router
+  ├─ Server Actions (connexion, déconnexion)
+  ├─ Route Handler better-auth (/api/auth/[...all])
+  ├─ Pages protégées par requireActor()
+  ├─ Services métier (src/server/services)
+  ├─ Politique RBAC et périmètre (src/server/auth)
+  ├─ Validation Zod et erreurs contrôlées
+  └─ Drizzle ORM
+        │
+        ▼
+PostgreSQL 15
+  ├─ Schéma relationnel versionné
+  ├─ Contraintes CHECK métier
+  ├─ Triggers d'immutabilité
+  └─ Rôles SQL séparés : uxello_app / uxello_migrator
+```
+
+## Organisation du code
+
+| Dossier | Responsabilité |
+|---|---|
+| `src/app` | Routes, layouts, pages, Server Actions, route handler d'authentification |
+| `src/components` | Design system et composants métier |
+| `src/db` | Schéma Drizzle et connexion |
+| `src/lib` | Permissions, libellés, filtres, validation d'environnement, utilitaires |
+| `src/server/auth` | Session, chargement de l'acteur, policies et périmètre |
+| `src/server/services` | Requêtes métier et agrégations |
+| `src/server/audit.ts` | Journal d'audit chaîné |
+| `drizzle` | Migrations SQL versionnées |
+| `scripts` | Bootstrap PostgreSQL, migrations, seed, préparation des tests |
+| `tests` | Unitaires, intégration, E2E |
+
+## Authentification
+
+- `better-auth` avec email / mot de passe.
+- Mots de passe hachés par `better-auth` (scrypt), jamais stockés en clair.
+- Sessions en cookie `httpOnly`, `sameSite=lax`, `secure` en production.
+- Plugin `nextCookies` pour la propagation des cookies depuis les Server Actions.
+- Limitation de débit intégrée à better-auth.
+- Route `/api/auth/[...all]` réservée aux flux d'authentification.
+- Le layout applicatif appelle `requireActor()` : sans session valide, redirection vers `/login`.
+
+## RBAC et périmètre
+
+Le modèle combine :
+
+1. **Rôles** : 10 rôles métier, avec un niveau hiérarchique.
+2. **Permissions** : codes `resource:action` (ex. `work_order:read_bu`).
+3. **Memberships** : rattachement d'un utilisateur à une organisation et éventuellement à une business unit.
+4. **Affectations de sites** : périmètre explicite pour certains rôles.
+5. **Affectations d'interventions** : accès du technicien à ses interventions.
+
+### Calcul de l'acteur
+
+`getActor()` charge la session, l'utilisateur, ses memberships actifs, ses rôles, les permissions associées et ses sites affectés. Il construit des `grants` par membership afin de conserver le périmètre de chaque rôle.
+
+`requireActor()` est mémorisé par requête via `cache()` de React et redirige vers `/login` ou `/forbidden`.
+
+### Portée des données
+
+Deux périmètres distincts existent :
+
+- **Périmètre des sites** (`getVisibleSiteIds`) : utilisé pour les clients, équipements et anomalies.
+  - `work_order:read_all` ou `admin:manage` → tous les sites de l'organisation.
+  - `work_order:read_bu` → sites des business units autorisées.
+  - `work_order:read_site` → sites explicitement affectés.
+  - `work_order:read_assigned` ou `work_order:execute` → sites des interventions affectées.
+- **Périmètre des interventions** (`getWorkOrderScopeCondition`) :
+  - `read_all` → toutes les interventions de l'organisation.
+  - `read_bu` → interventions des business units autorisées.
+  - `read_site` → interventions des sites affectés.
+  - `read_assigned` / `execute` → uniquement les interventions affectées à l'utilisateur.
+
+Cette séparation évite qu'un technicien affecté à une intervention voie toutes les interventions du même site. Le test d'intégration `WO-TEST-S2` couvre ce cas.
+
+Les conditions sont appliquées dans les requêtes SQL, jamais uniquement dans l'interface. Une URL directe vers une intervention hors périmètre renvoie une page 404.
+
+## Base de données
+
+- PostgreSQL 15, UUID `gen_random_uuid()`.
+- Horodatages `timestamptz`.
+- Enums PostgreSQL pour les vocabularies métier.
+- Clés étrangères avec `ON DELETE` explicite.
+- Index sur les clés étrangères, statuts, dates, échéances.
+- Colonne `version` sur les interventions pour l'optimistic locking futur.
+- Tables de liaison : `membership_roles`, `user_site_assignments`, `work_order_assignments`, `work_order_equipment`.
+
+### Invariants SQL
+
+- `checklist_responses` : `NON_APPLICABLE` et `NON_TESTE` exigent une justification non vide.
+- `anomalies` : une anomalie critique au statut `validated` ou `closed` exige un validateur, une preuve de résolution et une date.
+- `stop_points` : un point d'arrêt `released` exige un auteur, une date et une preuve.
+- `authorizations` : une autorisation `restored` exige une preuve et une date ; les dates de début/fin sont cohérentes.
+- `measurement_thresholds` : un seuil `validated` exige un validateur, une date et une source.
+- `sync_operations` : unicité `(user_id, client_operation_id)` pour l'idempotence.
+- Triggers : audit append-only, versions de procédures publiées/archivées immuables.
+
+## Journal d'audit
+
+`writeAudit()` :
+
+1. prend un verrou consultatif PostgreSQL par organisation ;
+2. lit le dernier hash de la chaîne ;
+3. calcule `sha256(prevHash + payload canonique)` ;
+4. insère l'entrée avec `prev_hash` et `hash`.
+
+Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un trigger bloque également `UPDATE` et `DELETE`, y compris pour le rôle migrateur. La remise à zéro DEMO utilise `TRUNCATE`, réservé au rôle migrateur.
+
+## Interface
+
+- Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
+- Palette marine / bleu / blanc / gris bleuté ; rouge réservé aux alertes.
+- Marque originale (monogramme et wordmark), aucun asset Uxello.
+- Navigation latérale desktop, barre inférieure mobile.
+- Cibles tactiles ≥ 44 px, focus visibles, libellés de formulaire, messages d'erreur `role="alert"`.
+- Tableaux scrollables horizontalement sur mobile.
+- Mention « Prototype indépendant – non affilié à Uxello ou VINCI Energies » persistante.
+
+## Tests
+
+- **Unitaires** : permissions, rôles, parsing des filtres.
+- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion.
+- La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
+
+## Limites d'architecture du lot 0
+
+- Pas encore de couche d'API publique versionnée : les pages sont rendues côté serveur et les mutations sensibles futures passeront par des Server Actions ou Route Handlers avec la même politique.
+- Le stockage de fichiers privés, la génération PDF, la PWA et la synchronisation sont prévus dans les lots suivants.
+- Le choix d'organisation active est simplifié : premier membership de l'utilisateur. Une sélection multi-organisations sera ajoutée si nécessaire.

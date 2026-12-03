@@ -22,9 +22,8 @@ next-env.d.ts
 *.pgdata
 pgadmin/
 
-# Stockage privé
-var/storage/
-var/reports/
+# Stockage privé et artefacts locaux
+var/
 uploads/
 
 # Tests
@@ -38,6 +37,7 @@ blob-report/
 .DS_Store
 Thumbs.db
 *.log
+AGENTS.md
 .idea/
 .vscode/*
 !.vscode/extensions.json
