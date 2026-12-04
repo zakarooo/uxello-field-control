@@ -2,11 +2,16 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   attachments,
+  checklistItems,
+  checklistResponseAttachments,
+  checklistResponses,
+  checklists,
   equipment,
   equipmentDocuments,
   procedureDocuments,
   procedureVersions,
   procedures,
+  workOrders,
 } from "@/db/schema";
 import { PERMISSIONS } from "@/lib/permissions";
 import { can, getActor } from "@/server/auth/actor";
@@ -53,21 +58,38 @@ export async function GET(
       return new Response("Document introuvable.", { status: 404 });
     }
   } else {
-    const procedureLink = await db
-      .select({ procedureId: procedures.id })
-      .from(procedureDocuments)
-      .innerJoin(procedureVersions, eq(procedureDocuments.procedureVersionId, procedureVersions.id))
-      .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
-      .where(
-        and(
-          eq(procedureDocuments.attachmentId, attachment.id),
-          eq(procedures.organizationId, actor.organizationId),
-        ),
-      )
+    const responseLink = await db
+      .select({ siteId: workOrders.siteId })
+      .from(checklistResponseAttachments)
+      .innerJoin(checklistResponses, eq(checklistResponseAttachments.checklistResponseId, checklistResponses.id))
+      .innerJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
+      .innerJoin(checklists, eq(checklistItems.checklistId, checklists.id))
+      .innerJoin(workOrders, eq(checklists.workOrderId, workOrders.id))
+      .where(eq(checklistResponseAttachments.attachmentId, attachment.id))
       .limit(1);
 
-    if (!procedureLink[0] || !can(actor, PERMISSIONS.PROCEDURE_READ)) {
-      return new Response("Document introuvable.", { status: 404 });
+    if (responseLink[0]) {
+      const scope = await getVisibleSiteIds(actor);
+      if (!scope.all && !scope.ids.includes(responseLink[0].siteId)) {
+        return new Response("Document introuvable.", { status: 404 });
+      }
+    } else {
+      const procedureLink = await db
+        .select({ procedureId: procedures.id })
+        .from(procedureDocuments)
+        .innerJoin(procedureVersions, eq(procedureDocuments.procedureVersionId, procedureVersions.id))
+        .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
+        .where(
+          and(
+            eq(procedureDocuments.attachmentId, attachment.id),
+            eq(procedures.organizationId, actor.organizationId),
+          ),
+        )
+        .limit(1);
+
+      if (!procedureLink[0] || !can(actor, PERMISSIONS.PROCEDURE_READ)) {
+        return new Response("Document introuvable.", { status: 404 });
+      }
     }
   }
 

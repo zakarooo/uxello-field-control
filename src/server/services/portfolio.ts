@@ -298,6 +298,7 @@ export type WorkOrderDetail = {
     siteName: string;
     siteId: string;
     businessUnitName: string | null;
+    responsibleId: string | null;
     responsibleName: string | null;
     procedureReference: string | null;
     procedureTitle: string | null;
@@ -367,6 +368,7 @@ export async function getWorkOrderDetail(
       customerName: customers.name,
       siteName: sites.name,
       businessUnitName: businessUnits.name,
+      responsibleId: workOrders.responsibleId,
       responsibleName: users.name,
       procedureReference: procedures.reference,
       procedureTitle: procedures.title,
@@ -483,6 +485,7 @@ export async function getWorkOrderDetail(
       siteName: row.siteName,
       siteId: row.siteId,
       businessUnitName: row.businessUnitName,
+      responsibleId: row.responsibleId,
       responsibleName: row.responsibleName,
       procedureReference: row.procedureReference,
       procedureTitle: row.procedureTitle,

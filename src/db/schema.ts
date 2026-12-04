@@ -833,6 +833,27 @@ export const checklistResponses = pgTable(
   ],
 );
 
+export const checklistResponseAttachments = pgTable(
+  "checklist_response_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    checklistResponseId: uuid("checklist_response_id")
+      .notNull()
+      .references(() => checklistResponses.id, { onDelete: "cascade" }),
+    attachmentId: uuid("attachment_id")
+      .notNull()
+      .references(() => attachments.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("checklist_response_attachments_unique").on(
+      t.checklistResponseId,
+      t.attachmentId,
+    ),
+    index("checklist_response_attachments_response_idx").on(t.checklistResponseId),
+  ],
+);
+
 export const measurementThresholds = pgTable(
   "measurement_thresholds",
   {

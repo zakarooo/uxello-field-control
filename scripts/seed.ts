@@ -623,6 +623,36 @@ async function seed() {
     })),
   );
 
+  const technicianChecklistId = uuid(720);
+  await db.insert(checklists).values({
+    id: technicianChecklistId,
+    workOrderId: WORK_ORDERS[12].id,
+    equipmentId: EQUIPMENT[2].id,
+    procedureVersionId: procedureVersionIds.get(2)!,
+    status: "draft",
+    generatedAt: instantOffset(-1, 8),
+  });
+  await db.insert(checklistItems).values(
+    (stepDefinitions[2] ?? []).map((step, index) => ({
+      id: uuid(730 + index),
+      checklistId: technicianChecklistId,
+      procedureStepId: null,
+      position: index + 1,
+      label: step.title,
+      isMandatory: true,
+      requiresMeasurement: Boolean(step.measure),
+      measurementUnit: step.measure ?? null,
+      requiresPhoto: Boolean(step.photo),
+      requiresSignature: index === 3,
+      snapshot: {
+        description: step.description,
+        criteria: "Exemple fictif – validation métier requise",
+        controlType: step.control,
+        fictional: true,
+      },
+    })),
+  );
+
   await db.insert(anomalies).values([
     { id: uuid(800), organizationId: ORG_ID, workOrderId: WORK_ORDERS[4].id, equipmentId: EQUIPMENT[2].id, reference: "ANO-2026-001", title: "Défaut de supervision persistant", description: "La centrale signale un défaut de supervision sur une boucle. Analyse en cours.", severity: "critical", priority: "critical", status: "in_progress", detectedBy: USER_IDS.technician, detectedAt: instantOffset(-2, 11), responsibleId: USER_IDS.worksSupervisor, dueDate: dateOffset(-1) },
     { id: uuid(801), organizationId: ORG_ID, workOrderId: WORK_ORDERS[0].id, equipmentId: EQUIPMENT[1].id, reference: "ANO-2026-002", title: "Pression pompe en dessous de la plage attendue", description: "La pression relevée est inférieure à la plage de démonstration. Seuil fictif à valider par un expert.", severity: "high", priority: "high", status: "action_planned", detectedBy: USER_IDS.technician, detectedAt: instantOffset(-2, 10), responsibleId: USER_IDS.businessManager, dueDate: dateOffset(5) },

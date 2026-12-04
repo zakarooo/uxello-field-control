@@ -59,6 +59,20 @@ export const PROCEDURE_STATUS_LABELS: Record<string, string> = {
   archived: "Archivée",
 };
 
+export const CHECKLIST_RESULT_LABELS: Record<string, string> = {
+  conforme: "Conforme",
+  non_conforme: "Non conforme",
+  non_applicable: "Non applicable",
+  non_teste: "Non testé",
+};
+
+export const MEASUREMENT_RESULT_LABELS: Record<string, string> = {
+  within_range: "Dans la plage",
+  outside_range: "Hors plage",
+  indeterminate: "Indéterminé",
+  not_applicable: "Non applicable",
+};
+
 export const CORRECTIVE_ACTION_STATUS_LABELS: Record<string, string> = {
   planned: "Planifiée",
   in_progress: "En cours",

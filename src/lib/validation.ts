@@ -133,6 +133,55 @@ export const procedureStepFormSchema = z.object({
   requiresSignature: checkbox,
 });
 
+export const workOrderFormSchema = z.object({
+  siteId: uuid,
+  type: z.enum([
+    "preventive",
+    "corrective",
+    "troubleshooting",
+    "works",
+    "periodic_inspection",
+    "commissioning",
+  ]),
+  priority: z.enum(["low", "medium", "high", "critical"]),
+  title: z.string().trim().min(2, "Titre trop court").max(200),
+  description: optionalText,
+  scheduledDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || null),
+  responsibleId: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || null),
+});
+
+export const checklistResponseFormSchema = z
+  .object({
+    result: z.enum(["conforme", "non_conforme", "non_applicable", "non_teste"]),
+    justification: optionalText,
+    comment: optionalText,
+  })
+  .refine(
+    (data) =>
+      !["non_applicable", "non_teste"].includes(data.result) ||
+      Boolean(data.justification && data.justification.trim().length > 0),
+    { message: "Une justification est requise pour Non applicable ou Non testé.", path: ["justification"] },
+  );
+
+export const measurementFormSchema = z.object({
+  value: z.coerce.number({ message: "Valeur numérique requise" }),
+  unit: z.string().trim().min(1, "Unité requise").max(20),
+  instrument: optionalText,
+  instrumentRef: optionalText,
+  comment: optionalText,
+});
+
 export const allowedMimeTypes = [
   "application/pdf",
   "image/jpeg",

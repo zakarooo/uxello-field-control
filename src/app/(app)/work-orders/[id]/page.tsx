@@ -37,7 +37,13 @@ import {
 } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { generateChecklistsAction } from "@/server/actions/procedures";
+import {
+  addWorkOrderAssignmentAction,
+  addWorkOrderEquipmentAction,
+  removeWorkOrderAssignmentAction,
+} from "@/server/actions/execution";
 import { can, requireActor } from "@/server/auth/actor";
+import { getEquipmentOptionsForSite, getOrganizationUsers } from "@/server/services/catalog";
 import { getWorkOrderDetail } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -63,9 +69,19 @@ export default async function WorkOrderDetailPage({
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
   const generated = Array.isArray(query.generated) ? query.generated[0] : query.generated;
   const skipped = Array.isArray(query.skipped) ? query.skipped[0] : query.skipped;
+  const completed = query.completed === "1";
   const { workOrder, equipment, assignments, anomalies, validations, stopPoints, checklists } = detail;
+  const canManageWorkOrder = can(actor, PERMISSIONS.WORK_ORDER_MANAGE);
+  const canExecute =
+    can(actor, PERMISSIONS.WORK_ORDER_EXECUTE) || canManageWorkOrder;
   const canManageChecklists =
     can(actor, PERMISSIONS.WORK_ORDER_MANAGE) || can(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  const [users, siteEquipment] = canManageWorkOrder
+    ? await Promise.all([
+        getOrganizationUsers(actor),
+        getEquipmentOptionsForSite(actor, workOrder.siteId),
+      ])
+    : [[], []];
   const blockingStopPoints = stopPoints.filter((point) => point.blocking && point.status !== "released");
   const openCriticalAnomalies = anomalies.filter(
     (anomaly) => anomaly.severity === "critical" && !["validated", "closed"].includes(anomaly.status),
@@ -92,6 +108,16 @@ export default async function WorkOrderDetailPage({
           <>
             <StatusBadge kind="work-order" value={workOrder.status} />
             <StatusBadge kind="priority" value={workOrder.priority} />
+            {canManageWorkOrder && !["closed", "cancelled"].includes(workOrder.status) ? (
+              <LinkButton href={`/work-orders/${workOrder.id}/edit`} variant="secondary">
+                Modifier
+              </LinkButton>
+            ) : null}
+            {canExecute && !["closed", "cancelled"].includes(workOrder.status) ? (
+              <LinkButton href={`/work-orders/${workOrder.id}/execute`}>
+                {workOrder.status === "in_progress" ? "Exécuter" : "Ouvrir l'exécution"}
+              </LinkButton>
+            ) : null}
           </>
         }
       />
@@ -103,6 +129,11 @@ export default async function WorkOrderDetailPage({
       </Card>
 
       <div className="mb-4 space-y-3">
+        {completed ? (
+          <InlineNotice tone="success" title="Intervention terminée et envoyée en validation">
+            Les contrôles et mesures sont enregistrés. La validation finale sera disponible au lot 5.
+          </InlineNotice>
+        ) : null}
         {error ? <InlineNotice tone="danger" title="Impossible de générer les checklists">{error}</InlineNotice> : null}
         {generated ? (
           <InlineNotice tone="success" title={`${generated} checklist(s) générée(s)`}>
@@ -218,6 +249,27 @@ export default async function WorkOrderDetailPage({
                   </table>
                 </div>
               )}
+              {canManageWorkOrder ? (
+                <form action={addWorkOrderEquipmentAction} className="mt-4 flex flex-wrap items-end gap-2 border-t border-line px-5 pb-4 pt-3">
+                  <input type="hidden" name="workOrderId" value={workOrder.id} />
+                  <div className="min-w-48 flex-1">
+                    <label htmlFor="equipmentId" className="mb-1 block text-[10px] font-semibold text-navy-900">
+                      Ajouter un équipement du site
+                    </label>
+                    <select id="equipmentId" name="equipmentId" required className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs">
+                      <option value="">Sélectionner</option>
+                      {siteEquipment
+                        .filter((option) => !equipment.some((linked) => linked.id === option.id))
+                        .map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.internalRef} · {option.categoryName}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <Button type="submit" size="sm" variant="secondary">Ajouter</Button>
+                </form>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -255,9 +307,18 @@ export default async function WorkOrderDetailPage({
                           </Badge>
                         </div>
                         <ProgressBar value={progress} className="mt-3" tone={progress === 1 ? "success" : "brand"} />
-                        <p className="mt-1.5 text-[10px] text-muted">
-                          Exécution et réponses des contrôles disponibles au lot 3.
-                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <p className="text-[10px] text-muted">
+                            {checklist.answeredItems === checklist.totalItems && checklist.totalItems > 0
+                              ? "Tous les contrôles sont renseignés."
+                              : "Saisie disponible dans l'espace d'exécution."}
+                          </p>
+                          {canExecute ? (
+                            <LinkButton href={`/work-orders/${workOrder.id}/execute`} size="sm" variant="secondary">
+                              Exécuter
+                            </LinkButton>
+                          ) : null}
+                        </div>
                       </li>
                     );
                   })}
@@ -328,14 +389,43 @@ export default async function WorkOrderDetailPage({
                       <span className="flex size-8 items-center justify-center rounded-full bg-navy-50 text-navy-600">
                         <UserRound className="size-4" aria-hidden="true" />
                       </span>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-navy-950">{assignment.name}</p>
                         <p className="text-[10px] text-muted">{assignment.roleOnJob}</p>
                       </div>
+                      {canManageWorkOrder ? (
+                        <form action={removeWorkOrderAssignmentAction}>
+                          <input type="hidden" name="workOrderId" value={workOrder.id} />
+                          <input type="hidden" name="userId" value={assignment.userId} />
+                          <button type="submit" className="text-[10px] font-semibold text-danger-600 hover:underline">
+                            Retirer
+                          </button>
+                        </form>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               )}
+              {canManageWorkOrder ? (
+                <details className="mt-4 rounded-lg border border-line bg-navy-50/40 p-3">
+                  <summary className="cursor-pointer text-xs font-bold text-navy-900">Affecter un utilisateur</summary>
+                  <form action={addWorkOrderAssignmentAction} className="mt-3 space-y-2">
+                    <input type="hidden" name="workOrderId" value={workOrder.id} />
+                    <select name="userId" required className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm">
+                      <option value="">Sélectionner un utilisateur</option>
+                      {users.map((user) => (
+                        <option key={user.id} value={user.id}>{user.name}</option>
+                      ))}
+                    </select>
+                    <select name="roleOnJob" className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm">
+                      <option value="technician">Technicien</option>
+                      <option value="team_lead">Chef d&apos;équipe</option>
+                      <option value="supervisor">Encadrant</option>
+                    </select>
+                    <Button type="submit" size="sm">Affecter</Button>
+                  </form>
+                </details>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -399,12 +489,17 @@ export default async function WorkOrderDetailPage({
             <CardContent className="space-y-3 text-xs leading-5 text-muted">
               <p className="flex items-start gap-2">
                 <ListChecks className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
-                Le moteur de checklists, les mesures, photos et signatures sera livré au lot 3.
+                Les checklists, mesures et photos sont saisissables depuis l&apos;espace d&apos;exécution.
               </p>
               <p className="flex items-start gap-2">
                 <ClipboardCheck className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
-                La présente fiche est en lecture seule et ne remplace pas une validation métier.
+                La validation finale, les signatures et la clôture seront livrées au lot 5.
               </p>
+              {canExecute ? (
+                <LinkButton href={`/work-orders/${workOrder.id}/execute`} size="sm" variant="secondary">
+                  Ouvrir l&apos;exécution
+                </LinkButton>
+              ) : null}
             </CardContent>
           </Card>
         </div>

@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  LinkButton,
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
@@ -19,7 +20,8 @@ import {
   formatDate,
   labelFor,
 } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, requireActor } from "@/server/auth/actor";
 import { getSiteOptions, getWorkOrdersList } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -59,7 +61,14 @@ export default async function WorkOrdersPage({
         eyebrow="Terrain"
         title="Interventions"
         description="Ordres de travail visibles selon votre rôle, votre entité et vos affectations."
-        actions={<Badge tone="neutral">{orders.length} intervention(s)</Badge>}
+        actions={
+          <>
+            <Badge tone="neutral">{orders.length} intervention(s)</Badge>
+            {can(actor, PERMISSIONS.WORK_ORDER_MANAGE) ? (
+              <LinkButton href="/work-orders/new">Nouvelle intervention</LinkButton>
+            ) : null}
+          </>
+        }
       />
 
       <ListFilterBar

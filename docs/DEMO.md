@@ -61,6 +61,17 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 7. **Génération** : se connecter en administrateur, ouvrir l'intervention `WO-2026-0005`, générer les checklists.
 8. **Idempotence** : relancer la génération et constater qu'aucune checklist n'est dupliquée.
 
+## Scénario 6 — Exécution terrain (6 minutes)
+
+1. **Connexion administrateur** : affecter un technicien et un équipement à une intervention si nécessaire.
+2. **Connexion technicien** : ouvrir `WO-2026-0013`.
+3. **Exécution** : ouvrir l'espace d'exécution.
+4. **Contrôles** : renseigner les quatre points, dont un non testé avec justification.
+5. **Mesure** : saisir une valeur, une unité et un instrument ; constater le résultat indéterminé sans seuil validé.
+6. **Photo** : ajouter une photo et vérifier son affichage.
+7. **Blocage** : tenter de terminer une intervention avec un contrôle obligatoire manquant ou un point d'arrêt ouvert.
+8. **Terminaison** : sur une intervention sans point d'arrêt bloquant, terminer et constater le passage en attente de validation.
+
 ## Scénarios prévus aux lots suivants
 
 ### Sprinkler — du contrôle au rapport

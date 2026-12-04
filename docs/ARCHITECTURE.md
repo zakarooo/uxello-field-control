@@ -139,6 +139,18 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Une checklist est générée par équipement compatible, avec un snapshot des étapes (description, critère, type de contrôle, exigences mesure/photo/signature).
 - La génération est idempotente : une checklist existante pour le même équipement et la même version n'est pas dupliquée.
 
+## Exécution terrain (lot 3)
+
+- Création d'interventions par les rôles `work_order:manage`.
+- Affectation d'utilisateurs et rattachement d'équipements du site.
+- Démarrage : `planned`/`assigned` → `in_progress`.
+- Saisie des contrôles conditionnée au statut `in_progress` et au périmètre.
+- Réponses upsertées par point de contrôle, avec justification obligatoire pour `NON_APPLICABLE` et `NON_TESTE`.
+- Mesures rattachées à une réponse et à un équipement ; résultat calculé uniquement si un seuil validé existe, sinon `indeterminate`.
+- Photos rattachées à une réponse via `checklist_response_attachments`.
+- Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire manque ou si un point d'arrêt bloquant reste ouvert.
+- La validation finale et la clôture restent au lot 5.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
@@ -153,7 +165,7 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 
 - **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures.
 - **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération de checklists.
-- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain et mesure.
 - La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
 
 ## Limites d'architecture du lot 0

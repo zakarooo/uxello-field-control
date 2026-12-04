@@ -10,7 +10,9 @@ import {
   equipment,
   equipmentCategories,
   equipmentDocuments,
+  memberships,
   sites,
+  users,
   workOrderEquipment,
   workOrders,
   zones,
@@ -450,6 +452,26 @@ export async function getBusinessUnitOptions(actor: Actor) {
     .from(businessUnits)
     .where(and(...conditions.filter((condition): condition is SQL => Boolean(condition))))
     .orderBy(businessUnits.name);
+}
+
+export async function getOrganizationUsers(actor: Actor) {
+  return db
+    .selectDistinct({ id: users.id, name: users.name, email: users.email, jobTitle: users.jobTitle })
+    .from(users)
+    .innerJoin(memberships, eq(memberships.userId, users.id))
+    .where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.isActive, true)))
+    .orderBy(users.name);
+}
+
+export async function getEquipmentOptionsForSite(actor: Actor, siteId: string) {
+  const scope = await getVisibleSiteIds(actor);
+  if (!scope.all && !scope.ids.includes(siteId)) return [];
+  return db
+    .select({ id: equipment.id, internalRef: equipment.internalRef, categoryName: equipmentCategories.name })
+    .from(equipment)
+    .innerJoin(equipmentCategories, eq(equipment.categoryId, equipmentCategories.id))
+    .where(and(eq(equipment.siteId, siteId), eq(equipment.organizationId, actor.organizationId)))
+    .orderBy(equipment.internalRef);
 }
 
 export async function getCustomerOptions(actor: Actor) {

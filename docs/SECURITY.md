@@ -59,6 +59,7 @@
 - En-têtes `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
 - Téléchargement journalisé dans l'audit.
 - Les documents de procédure sont accessibles avec la permission `procedure:read`, après contrôle de l'organisation.
+- Les photos d'exécution sont accessibles si la réponse appartient à une intervention du périmètre de l'utilisateur.
 - Les étapes et documents d'une version publiée ou archivée sont protégés par des triggers PostgreSQL.
 
 ### Requêtes et rendu

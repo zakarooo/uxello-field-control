@@ -36,6 +36,13 @@
       "when": 1796372663886,
       "tag": "0004_procedure_steps_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796380220633,
+      "tag": "0005_checklist_response_attachments",
+      "breakpoints": true
     }
   ]
 }

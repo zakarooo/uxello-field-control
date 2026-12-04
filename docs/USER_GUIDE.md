@@ -108,6 +108,22 @@ Sur une fiche intervention, un utilisateur habilité peut générer les checklis
 
 Les points de contrôle générés sont visibles sur la fiche intervention. Leur exécution sera disponible au lot 3.
 
+## Exécution terrain (lot 3)
+
+Les utilisateurs habilités peuvent :
+
+- créer une intervention et l'affecter à un responsable ;
+- affecter des techniciens et rattacher des équipements du site ;
+- démarrer l'intervention ;
+- renseigner chaque point de contrôle : conforme, non conforme, non applicable ou non testé ;
+- justifier les résultats non applicables et non testés ;
+- ajouter des commentaires ;
+- saisir des mesures avec unité, instrument et référence ;
+- ajouter des photos ;
+- terminer la saisie et envoyer l'intervention en attente de validation.
+
+La terminaison est bloquée si un contrôle obligatoire n'est pas renseigné ou si un point d'arrêt bloquant reste ouvert. Les signatures et la validation finale arrivent au lot 5.
+
 ## Fiche intervention
 
 La fiche est en lecture seule dans le lot 0. Elle montre :

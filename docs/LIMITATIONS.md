@@ -1,13 +1,11 @@
-# Limites connues — Lots 0 à 2
+# Limites connues — Lots 0 à 3
 
 ## Périmètre fonctionnel
 
-Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists.
+Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos.
 
 Encore non développé :
 
-- Exécution terrain des checklists et saisie des réponses.
-- Saisie des mesures et des photos.
 - Création d'anomalies depuis une intervention.
 - Actions correctives en écriture.
 - Autorisations et levée de points d'arrêt en écriture.
@@ -16,6 +14,18 @@ Encore non développé :
 - PWA, mode hors ligne, synchronisation et résolution de conflits.
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
+
+## Limites du lot 3
+
+- Un résultat non conforme ne crée pas encore automatiquement une anomalie ; ce workflow arrive au lot 4.
+- Les points d'arrêt sont contrôlés à la clôture mais leur levée n'est pas encore saisissable.
+- Les signatures requises par une étape ne sont pas encore recueillies ; la complétion les ignore temporairement.
+- Les seuils de mesure ne sont pas configurables dans l'interface ; sans seuil validé, le résultat reste indéterminé.
+- Les mesures ne sont pas encore modifiables ou supprimables.
+- Les photos ne sont pas encore supprimables.
+- La validation finale et la clôture définitive seront livrées au lot 5.
+- Le formulaire de création d'intervention n'ajoute pas encore les équipements en une seule étape ; ils sont ajoutés depuis la fiche intervention.
+- Les affectations multiples et la notion d'équipe ne sont pas encore modélisées finement.
 
 ## Limites du lot 2
 

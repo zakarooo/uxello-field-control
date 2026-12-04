@@ -60,7 +60,7 @@ Statuts : `draft`, `in_review`, `validated`, `published`, `archived`.
 
 Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution. Les triggers protègent également les étapes et documents rattachés à une version publiée ou archivée.
 
-La génération de checklists crée un snapshot des étapes dans `checklist_items` ; les évolutions ultérieures de la procédure ne modifient pas les checklists déjà générées.
+La génération de checklists crée un snapshot des étapes dans `checklist_items` ; les évolutions ultérieures de la procédure ne modifient pas les checklists déjà générées. L'exécution renseigne `checklist_responses`, `measurements` et `checklist_response_attachments`.
 
 ## Interventions et exécution
 
@@ -72,6 +72,7 @@ La génération de checklists crée un snapshot des étapes dans `checklist_item
 | `checklists` | Instance de checklist rattachée à une version de procédure |
 | `checklist_items` | Points de contrôle générés (snapshot) |
 | `checklist_responses` | Résultat, justification, commentaire, horodatage |
+| `checklist_response_attachments` | Photos privées rattachées à une réponse |
 | `measurement_thresholds` | Seuils configurables, avec source et validation expert |
 | `measurements` | Valeur, unité, instrument, résultat, technicien |
 
