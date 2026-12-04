@@ -1,13 +1,12 @@
-# Limites connues — Lot 0
+# Limites connues — Lots 0 à 2
 
 ## Périmètre fonctionnel
 
-Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents.
+Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists.
 
 Encore non développé :
 
-- Édition des procédures et du référentiel.
-- Moteur de checklists et exécution terrain.
+- Exécution terrain des checklists et saisie des réponses.
 - Saisie des mesures et des photos.
 - Création d'anomalies depuis une intervention.
 - Actions correctives en écriture.
@@ -17,6 +16,16 @@ Encore non développé :
 - PWA, mode hors ligne, synchronisation et résolution de conflits.
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
+
+## Limites du lot 2
+
+- Les checklists sont générées mais leurs points de contrôle ne sont pas encore exécutables.
+- La génération choisit la dernière version publiée applicable ; il n'existe pas encore de règles d'application avancées par type de site ou de risque.
+- Les seuils de mesure sont modélisés mais pas encore saisis ni validés dans l'interface.
+- Une version validée peut encore être modifiée en base ; l'interface limite l'édition aux statuts brouillon et en revue.
+- Les documents de procédure ne sont pas encore supprimables.
+- Le versionnement ne gère pas encore les motifs de changement, les approbations multiples ou les dates d'effet planifiées.
+- Les familles d'équipements sont propres à l'organisation et ne disposent pas encore d'import ou de référentiel national.
 
 ## Limites du lot 1
 

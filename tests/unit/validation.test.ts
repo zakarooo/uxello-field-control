@@ -3,6 +3,8 @@ import {
   customerFormSchema,
   equipmentDocumentFormSchema,
   equipmentFormSchema,
+  procedureFormSchema,
+  procedureStepFormSchema,
   siteFormSchema,
 } from "@/lib/validation";
 
@@ -77,5 +79,31 @@ describe("validation des formulaires patrimoine", () => {
     expect(
       equipmentDocumentFormSchema.safeParse({ title: "", documentType: "plan" }).success,
     ).toBe(false);
+  });
+
+  it("normalise une procédure et ses étapes", () => {
+    const procedure = procedureFormSchema.parse({
+      reference: "proc-test-001",
+      title: "Procédure test",
+      equipmentCategoryId: "",
+      interventionType: "preventive",
+    });
+    expect(procedure.reference).toBe("PROC-TEST-001");
+    expect(procedure.equipmentCategoryId).toBeNull();
+
+    const step = procedureStepFormSchema.parse({
+      title: "Contrôle visuel",
+      description: "",
+      criteria: "Aucun défaut.",
+      controlType: "visual",
+      isMandatory: "on",
+      requiresMeasurement: "false",
+      requiresPhoto: undefined,
+      requiresSignature: "true",
+    });
+    expect(step.isMandatory).toBe(true);
+    expect(step.requiresMeasurement).toBe(false);
+    expect(step.requiresPhoto).toBe(false);
+    expect(step.requiresSignature).toBe(true);
   });
 });

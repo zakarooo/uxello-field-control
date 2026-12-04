@@ -227,10 +227,14 @@ async function seed() {
     // Le trigger interdit la suppression d'une version publiée/archivée.
     // La remise à zéro DEMO est une opération privilégiée du rôle migrateur.
     await db.execute(sql`ALTER TABLE procedure_versions DISABLE TRIGGER procedure_versions_no_delete`);
+    await db.execute(sql`ALTER TABLE procedure_steps DISABLE TRIGGER procedure_steps_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_documents DISABLE TRIGGER procedure_documents_immutability`);
     try {
       await db.delete(procedures).where(eq(procedures.organizationId, orgId));
     } finally {
       await db.execute(sql`ALTER TABLE procedure_versions ENABLE TRIGGER procedure_versions_no_delete`);
+      await db.execute(sql`ALTER TABLE procedure_steps ENABLE TRIGGER procedure_steps_immutability`);
+      await db.execute(sql`ALTER TABLE procedure_documents ENABLE TRIGGER procedure_documents_immutability`);
     }
     await db.delete(customers).where(eq(customers.organizationId, orgId));
     await db.delete(organizations).where(eq(organizations.id, orgId));
@@ -452,12 +456,11 @@ async function seed() {
       id,
       procedureId: procedure.id,
       versionNumber: procedure.version,
-      status: "published" as const,
+      status: "draft" as const,
       applicationDate: procedure.date,
       authorId: USER_IDS.qse,
       validatorId: USER_IDS.director,
       summary: "Exemple fictif – validation métier requise. Les critères et seuils doivent être validés par un expert compétent.",
-      publishedAt: instantOffset(-30, 10),
     };
   });
   await db.insert(procedureVersions).values(procedureVersionValues);
@@ -499,6 +502,13 @@ async function seed() {
     })),
   );
   await db.insert(procedureSteps).values(stepValues);
+
+  for (const procedureVersion of procedureVersionValues) {
+    await db
+      .update(procedureVersions)
+      .set({ status: "published", publishedAt: instantOffset(-30, 10) })
+      .where(eq(procedureVersions.id, procedureVersion.id));
+  }
 
   await db.insert(workOrders).values(
     WORK_ORDERS.map((order) => ({

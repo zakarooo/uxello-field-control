@@ -88,6 +88,26 @@ La fiche équipement agrège :
 - les anomalies détectées ;
 - les documents téléversés.
 
+## Procédures et checklists (lot 2)
+
+Les rôles QSE et administrateur peuvent :
+
+- gérer les familles d'équipements ;
+- créer une procédure et sa première version brouillon ;
+- ajouter, modifier et supprimer des étapes ;
+- renseigner un critère de contrôle, une mesure, une photo ou une signature requis ;
+- soumettre une version en revue, la valider, la publier ou l'archiver ;
+- créer une nouvelle version par clonage des étapes ;
+- ajouter des documents à une version.
+
+Une version publiée ou archivée est immuable. Toute évolution passe par une nouvelle version.
+
+### Génération de checklist
+
+Sur une fiche intervention, un utilisateur habilité peut générer les checklists à partir de la procédure publiée applicable. Une checklist est créée par équipement compatible. Une nouvelle génération ne duplique pas les checklists existantes.
+
+Les points de contrôle générés sont visibles sur la fiche intervention. Leur exécution sera disponible au lot 3.
+
 ## Fiche intervention
 
 La fiche est en lecture seule dans le lot 0. Elle montre :

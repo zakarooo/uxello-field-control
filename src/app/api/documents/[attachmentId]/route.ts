@@ -1,7 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { attachments, equipment, equipmentDocuments } from "@/db/schema";
-import { getActor } from "@/server/auth/actor";
+import {
+  attachments,
+  equipment,
+  equipmentDocuments,
+  procedureDocuments,
+  procedureVersions,
+  procedures,
+} from "@/db/schema";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, getActor } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
 import { requestMeta, writeAudit } from "@/server/audit";
 import { readDocument } from "@/server/storage/local";
@@ -17,28 +25,50 @@ export async function GET(
   if (!actor) return new Response("Authentification requise.", { status: 401 });
 
   const { attachmentId } = await context.params;
-  const rows = await db
+  const attachmentRows = await db
     .select({
       id: attachments.id,
       fileName: attachments.fileName,
       storageKey: attachments.storageKey,
       mimeType: attachments.mimeType,
       sizeBytes: attachments.sizeBytes,
-      organizationId: attachments.organizationId,
-      siteId: equipment.siteId,
     })
     .from(attachments)
-    .innerJoin(equipmentDocuments, eq(equipmentDocuments.attachmentId, attachments.id))
-    .innerJoin(equipment, eq(equipmentDocuments.equipmentId, equipment.id))
     .where(and(eq(attachments.id, attachmentId), eq(attachments.organizationId, actor.organizationId)))
     .limit(1);
 
-  const attachment = rows[0];
+  const attachment = attachmentRows[0];
   if (!attachment) return new Response("Document introuvable.", { status: 404 });
 
-  const scope = await getVisibleSiteIds(actor);
-  if (!scope.all && !scope.ids.includes(attachment.siteId)) {
-    return new Response("Document introuvable.", { status: 404 });
+  const equipmentLink = await db
+    .select({ siteId: equipment.siteId })
+    .from(equipmentDocuments)
+    .innerJoin(equipment, eq(equipmentDocuments.equipmentId, equipment.id))
+    .where(eq(equipmentDocuments.attachmentId, attachment.id))
+    .limit(1);
+
+  if (equipmentLink[0]) {
+    const scope = await getVisibleSiteIds(actor);
+    if (!scope.all && !scope.ids.includes(equipmentLink[0].siteId)) {
+      return new Response("Document introuvable.", { status: 404 });
+    }
+  } else {
+    const procedureLink = await db
+      .select({ procedureId: procedures.id })
+      .from(procedureDocuments)
+      .innerJoin(procedureVersions, eq(procedureDocuments.procedureVersionId, procedureVersions.id))
+      .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
+      .where(
+        and(
+          eq(procedureDocuments.attachmentId, attachment.id),
+          eq(procedures.organizationId, actor.organizationId),
+        ),
+      )
+      .limit(1);
+
+    if (!procedureLink[0] || !can(actor, PERMISSIONS.PROCEDURE_READ)) {
+      return new Response("Document introuvable.", { status: 404 });
+    }
   }
 
   let buffer: Buffer;

@@ -637,6 +637,7 @@ export const procedureSteps = pgTable(
     position: integer("position").notNull(),
     title: text("title").notNull(),
     description: text("description"),
+    criteria: text("criteria"),
     controlType: text("control_type").notNull().default("visual"),
     isMandatory: boolean("is_mandatory").notNull().default(true),
     requiresMeasurement: boolean("requires_measurement").notNull().default(false),
@@ -651,6 +652,29 @@ export const procedureSteps = pgTable(
       t.position,
     ),
     index("procedure_steps_version_idx").on(t.procedureVersionId),
+  ],
+);
+
+export const procedureDocuments = pgTable(
+  "procedure_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    procedureVersionId: uuid("procedure_version_id")
+      .notNull()
+      .references(() => procedureVersions.id, { onDelete: "cascade" }),
+    attachmentId: uuid("attachment_id")
+      .notNull()
+      .references(() => attachments.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    documentType: text("document_type").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("procedure_documents_version_attachment_unique").on(
+      t.procedureVersionId,
+      t.attachmentId,
+    ),
+    index("procedure_documents_version_idx").on(t.procedureVersionId),
   ],
 );
 

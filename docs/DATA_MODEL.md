@@ -53,11 +53,14 @@ Les documents sont stockés hors de `public/`, sous `var/storage/`, avec une cl�
 |---|---|
 | `procedures` | Procédure logique, référence et famille |
 | `procedure_versions` | Versions successives, statut et dates |
-| `procedure_steps` | Étapes, critères et exigences (mesure, photo, signature) |
+| `procedure_steps` | Étapes, description, critère et exigences (mesure, photo, signature) |
+| `procedure_documents` | Documents privés rattachés à une version |
 
 Statuts : `draft`, `in_review`, `validated`, `published`, `archived`.
 
-Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution.
+Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution. Les triggers protègent également les étapes et documents rattachés à une version publiée ou archivée.
+
+La génération de checklists crée un snapshot des étapes dans `checklist_items` ; les évolutions ultérieures de la procédure ne modifient pas les checklists déjà générées.
 
 ## Interventions et exécution
 

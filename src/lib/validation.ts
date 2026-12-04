@@ -84,6 +84,55 @@ export const equipmentDocumentFormSchema = z.object({
   documentType: z.string().trim().min(2).max(60),
 });
 
+export const equipmentCategoryFormSchema = z.object({
+  code,
+  name: z.string().trim().min(2, "Nom trop court").max(120),
+  family: z.string().trim().min(2, "Famille requise").max(120),
+  description: optionalText,
+});
+
+export const procedureFormSchema = z.object({
+  reference: code,
+  title: z.string().trim().min(2, "Titre trop court").max(200),
+  equipmentCategoryId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  interventionType: z.enum([
+    "preventive",
+    "corrective",
+    "troubleshooting",
+    "works",
+    "periodic_inspection",
+    "commissioning",
+  ]),
+});
+
+export const procedureVersionFormSchema = z.object({
+  summary: optionalText,
+  applicationDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || null),
+});
+
+const checkbox = z.preprocess(
+  (value) => value === "on" || value === "true" || value === true,
+  z.boolean(),
+);
+
+export const procedureStepFormSchema = z.object({
+  title: z.string().trim().min(2, "Titre trop court").max(200),
+  description: optionalText,
+  criteria: optionalText,
+  controlType: z.enum(["visual", "measurement", "functional", "documentary"]),
+  isMandatory: checkbox,
+  requiresMeasurement: checkbox,
+  measurementUnit: optionalText,
+  requiresPhoto: checkbox,
+  requiresSignature: checkbox,
+});
+
 export const allowedMimeTypes = [
   "application/pdf",
   "image/jpeg",

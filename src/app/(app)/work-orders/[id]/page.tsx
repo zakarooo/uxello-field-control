@@ -15,6 +15,7 @@ import {
 import { WorkOrderStepper } from "@/components/work-order-stepper";
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -24,6 +25,7 @@ import {
   InlineNotice,
   LinkButton,
   PageHeader,
+  ProgressBar,
   StatusBadge,
 } from "@/components/ui";
 import {
@@ -33,7 +35,9 @@ import {
   formatDateTime,
   labelFor,
 } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
+import { generateChecklistsAction } from "@/server/actions/procedures";
+import { can, requireActor } from "@/server/auth/actor";
 import { getWorkOrderDetail } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -44,8 +48,10 @@ export const dynamic = "force-dynamic";
 
 export default async function WorkOrderDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
   const { id } = await params;
@@ -53,7 +59,13 @@ export default async function WorkOrderDetailPage({
 
   if (!detail) notFound();
 
-  const { workOrder, equipment, assignments, anomalies, validations, stopPoints } = detail;
+  const query = await searchParams;
+  const error = Array.isArray(query.error) ? query.error[0] : query.error;
+  const generated = Array.isArray(query.generated) ? query.generated[0] : query.generated;
+  const skipped = Array.isArray(query.skipped) ? query.skipped[0] : query.skipped;
+  const { workOrder, equipment, assignments, anomalies, validations, stopPoints, checklists } = detail;
+  const canManageChecklists =
+    can(actor, PERMISSIONS.WORK_ORDER_MANAGE) || can(actor, PERMISSIONS.PROCEDURE_MANAGE);
   const blockingStopPoints = stopPoints.filter((point) => point.blocking && point.status !== "released");
   const openCriticalAnomalies = anomalies.filter(
     (anomaly) => anomaly.severity === "critical" && !["validated", "closed"].includes(anomaly.status),
@@ -91,6 +103,14 @@ export default async function WorkOrderDetailPage({
       </Card>
 
       <div className="mb-4 space-y-3">
+        {error ? <InlineNotice tone="danger" title="Impossible de générer les checklists">{error}</InlineNotice> : null}
+        {generated ? (
+          <InlineNotice tone="success" title={`${generated} checklist(s) générée(s)`}>
+            {skipped && Number(skipped) > 0
+              ? `${skipped} checklist(s) déjà existante(s) n'ont pas été dupliquées.`
+              : "Les points de contrôle ont été créés à partir de la procédure publiée applicable."}
+          </InlineNotice>
+        ) : null}
         {blockingStopPoints.length > 0 ? (
           <InlineNotice
             tone="danger"
@@ -198,6 +218,65 @@ export default async function WorkOrderDetailPage({
                   </table>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Points de contrôle générés depuis la procédure publiée applicable.">
+                Checklists
+              </CardTitle>
+              <Badge tone="neutral">{checklists.length}</Badge>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {checklists.length === 0 ? (
+                <EmptyState
+                  title="Aucune checklist générée"
+                  description="Générez les checklists à partir de la procédure applicable et des équipements concernés."
+                  icon={<ListChecks className="size-5" />}
+                />
+              ) : (
+                <ul className="space-y-3">
+                  {checklists.map((checklist) => {
+                    const progress = checklist.totalItems > 0 ? checklist.answeredItems / checklist.totalItems : 0;
+                    return (
+                      <li key={checklist.id} className="rounded-lg border border-line p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-navy-950">
+                              {checklist.equipmentRef ?? "Checklist générale"}
+                            </p>
+                            <p className="mt-0.5 font-mono text-[10px] text-muted">
+                              {checklist.procedureReference} · v{checklist.versionNumber} · {checklist.status}
+                            </p>
+                          </div>
+                          <Badge tone={checklist.answeredItems === checklist.totalItems && checklist.totalItems > 0 ? "success" : "info"}>
+                            {checklist.answeredItems}/{checklist.totalItems}
+                          </Badge>
+                        </div>
+                        <ProgressBar value={progress} className="mt-3" tone={progress === 1 ? "success" : "brand"} />
+                        <p className="mt-1.5 text-[10px] text-muted">
+                          Exécution et réponses des contrôles disponibles au lot 3.
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {canManageChecklists ? (
+                <form action={generateChecklistsAction} className="mt-4 border-t border-line pt-3">
+                  <input type="hidden" name="workOrderId" value={workOrder.id} />
+                  <Button type="submit" size="sm" variant="secondary">
+                    <ListChecks className="size-3.5" aria-hidden="true" />
+                    {checklists.length === 0 ? "Générer les checklists" : "Générer les checklists manquantes"}
+                  </Button>
+                  <p className="mt-2 text-[10px] leading-4 text-muted">
+                    Une checklist existante n&apos;est jamais dupliquée pour le même équipement et la
+                    même version de procédure.
+                  </p>
+                </form>
+              ) : null}
             </CardContent>
           </Card>
 

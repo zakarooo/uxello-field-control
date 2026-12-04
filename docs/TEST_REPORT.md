@@ -1,4 +1,4 @@
-# Rapport de tests — Lots 0 et 1
+# Rapport de tests — Lots 0 à 2
 
 Date des vérifications : **4 décembre 2026**
 Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port 55432), Chromium 159.
@@ -9,10 +9,10 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur ni avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 3 fichiers, 19 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 2 fichiers, 16 tests réussis | **CONFIRMÉ** |
-| Build production | `npm run build` | Compilation réussie, 26 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 7 tests réussis sur Chromium | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 3 fichiers, 20 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 3 fichiers, 19 tests réussis | **CONFIRMÉ** |
+| Build production | `npm run build` | Compilation réussie, 32 routes | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 9 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 ## Tests unitaires
@@ -44,8 +44,9 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 - Validation d'un site.
 - Normalisation de la référence équipement et rejet d'une date invalide.
 - Validation des métadonnées de document.
+- Normalisation d'une procédure et de ses étapes, y compris les cases à cocher.
 
-## Tests d'intégration — 16 tests
+## Tests d'intégration — 19 tests
 
 Base TEST réinitialisée (schémas `public` et `drizzle` supprimés), migrations rejouées depuis zéro.
 
@@ -74,7 +75,13 @@ Base TEST réinitialisée (schémas `public` et `drizzle` supprimés), migration
 15. Rejet d'un contenu ne correspondant pas au type déclaré.
 16. Rejet d'un fichier supérieur à 10 Mo.
 
-## Tests E2E — 7 tests
+### Référentiel et checklists (`tests/integration/procedures.test.ts`) — 3 tests
+
+17. Génération d'une checklist depuis une procédure publiée, puis nouvelle génération sans doublon (`created = 0`, `skipped = 1`).
+18. Impossibilité de modifier, supprimer ou ajouter une étape d'une version publiée.
+19. Refus de génération lorsqu'aucune version publiée applicable n'existe.
+
+## Tests E2E — 9 tests
 
 1. **Administrateur** : connexion, dashboard, données de démonstration, administration, audit.
 2. **Technicien** : seules les interventions affectées sont visibles ; les interventions non affectées du même site ne le sont pas ; `/admin` renvoie 403.
@@ -83,6 +90,8 @@ Base TEST réinitialisée (schémas `public` et `drizzle` supprimés), migration
 5. **Mot de passe invalide** : message d'erreur affiché, aucune session ouverte.
 6. **Patrimoine administrateur** : fiche client, site, équipement, QR code, document privé et redirection `/e/[token]`.
 7. **Patrimoine technicien** : consultation autorisée, boutons de modification et upload absents, `/clients/new` renvoie 403.
+8. **Référentiel administrateur** : procédure publiée, version, étapes et génération de checklist.
+9. **Référentiel technicien** : lecture des procédures, absence des actions de gestion, `/procedures/categories` renvoie 403.
 
 ## Vérifications manuelles
 
@@ -115,6 +124,6 @@ Les captures sont générées localement dans `var/screenshots/`, dossier ignor�
 
 ## Conclusion
 
-Le périmètre des lots 0 et 1 est **réellement exécuté et vérifié** : application démarrable, base migrée depuis zéro, authentification, RBAC, périmètre serveur, dashboard, navigation, fiches en lecture seule, CRUD du patrimoine, QR codes, documents privés, historique équipement, audit append-only, tests unitaires, d'intégration et E2E.
+Le périmètre des lots 0 à 2 est **réellement exécuté et vérifié** : application démarrable, base migrée depuis zéro, authentification, RBAC, périmètre serveur, dashboard, navigation, fiches en lecture seule, CRUD du patrimoine, QR codes, documents privés, historique équipement, procédures versionnées, familles d'équipements, génération de checklists, audit append-only, tests unitaires, d'intégration et E2E.
 
 Cela ne signifie pas que l'application complète est terminée. Les lots 1 à 6 restent à développer.

@@ -5,7 +5,7 @@ Prototype de gestion, contrôle et validation d'interventions de protection ince
 > **Prototype indépendant – non affilié à Uxello ou VINCI Energies.**
 > Les procédures, seuils et données présents dans ce dépôt sont fictifs et doivent être validés par des experts métier.
 
-## État livré — Lots 0 et 1
+## État livré — Lots 0, 1 et 2
 
 Le lot 0 met en place :
 
@@ -30,7 +30,18 @@ Le lot 1 ajoute :
 - L'historique par équipement : interventions, anomalies et documents.
 - Des tests unitaires, d'intégration et E2E supplémentaires.
 
-Les modules checklists, PDF, PWA et hors ligne sont prévus dans les lots suivants.
+Le lot 2 ajoute :
+
+- La gestion des familles d'équipements.
+- La création et la modification de procédures.
+- Le versionnement complet : brouillon, en revue, validée, publiée, archivée.
+- La création d'une nouvelle version par clonage des étapes.
+- L'ajout, la modification et la suppression d'étapes avec critères, mesures, photos et signatures requis.
+- Des documents associés à chaque version.
+- La génération idempotente de checklists à partir de la procédure publiée applicable et des équipements d'une intervention.
+- L'impossibilité de modifier les étapes ou documents d'une version publiée ou archivée.
+
+Les modules d'exécution terrain, PDF, PWA et hors ligne sont prévus dans les lots suivants.
 
 ## Démarrage rapide
 
@@ -97,6 +108,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Limites connues](docs/LIMITATIONS.md)
 - [Rapport de livraison lot 0](docs/LOT_0_REPORT.md)
 - [Rapport de livraison lot 1](docs/LOT_1_REPORT.md)
+- [Rapport de livraison lot 2](docs/LOT_2_REPORT.md)
 
 ## Avertissements
 

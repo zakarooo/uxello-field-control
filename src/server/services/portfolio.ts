@@ -4,6 +4,7 @@ import {
   anomalies,
   auditLogs,
   businessUnits,
+  checklists,
   customers,
   equipment,
   equipmentCategories,
@@ -331,6 +332,15 @@ export type WorkOrderDetail = {
     status: string;
     blocking: boolean;
   }>;
+  checklists: Array<{
+    id: string;
+    equipmentRef: string | null;
+    procedureReference: string;
+    versionNumber: number;
+    status: string;
+    totalItems: number;
+    answeredItems: number;
+  }>;
 };
 
 export async function getWorkOrderDetail(
@@ -381,7 +391,7 @@ export async function getWorkOrderDetail(
   const row = rows[0];
   if (!row) return null;
 
-  const [equipmentRows, assignmentRows, anomalyRows, validationRows, stopPointRows] =
+  const [equipmentRows, assignmentRows, anomalyRows, validationRows, stopPointRows, checklistRows] =
     await Promise.all([
       db
         .select({
@@ -436,6 +446,22 @@ export async function getWorkOrderDetail(
         .from(stopPoints)
         .where(eq(stopPoints.workOrderId, workOrderId))
         .orderBy(stopPoints.createdAt),
+      db
+        .select({
+          id: checklists.id,
+          equipmentRef: equipment.internalRef,
+          procedureReference: procedures.reference,
+          versionNumber: procedureVersions.versionNumber,
+          status: checklists.status,
+          totalItems: sql<number>`(select count(*)::int from checklist_items ci where ci.checklist_id = ${checklists.id})`,
+          answeredItems: sql<number>`(select count(*)::int from checklist_items ci inner join checklist_responses cr on cr.checklist_item_id = ci.id where ci.checklist_id = ${checklists.id} and cr.result is not null)`,
+        })
+        .from(checklists)
+        .leftJoin(equipment, eq(checklists.equipmentId, equipment.id))
+        .innerJoin(procedureVersions, eq(checklists.procedureVersionId, procedureVersions.id))
+        .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
+        .where(eq(checklists.workOrderId, workOrderId))
+        .orderBy(checklists.generatedAt),
     ]);
 
   return {
@@ -467,6 +493,7 @@ export async function getWorkOrderDetail(
     anomalies: anomalyRows,
     validations: validationRows,
     stopPoints: stopPointRows,
+    checklists: checklistRows,
   };
 }
 

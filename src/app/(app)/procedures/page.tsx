@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BookOpenCheck, FileCheck2 } from "lucide-react";
 import { ListFilterBar } from "@/components/list-filter-bar";
 import {
@@ -9,6 +10,7 @@ import {
   CardTitle,
   EmptyState,
   InlineNotice,
+  LinkButton,
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
@@ -19,7 +21,8 @@ import {
   formatDate,
   labelFor,
 } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, requireActor } from "@/server/auth/actor";
 import { getProceduresList } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -43,7 +46,19 @@ export default async function ProceduresPage({
         eyebrow="Référentiel métier"
         title="Bibliothèque des procédures"
         description="Procédures et modes opératoires versionnés. Une version publiée est immuable : toute évolution crée une nouvelle version."
-        actions={<Badge tone="neutral">{procedures.length} procédure(s)</Badge>}
+        actions={
+          <>
+            <Badge tone="neutral">{procedures.length} procédure(s)</Badge>
+            {can(actor, PERMISSIONS.PROCEDURE_MANAGE) ? (
+              <>
+                <LinkButton href="/procedures/categories" variant="secondary">
+                  Familles
+                </LinkButton>
+                <LinkButton href="/procedures/new">Nouvelle procédure</LinkButton>
+              </>
+            ) : null}
+          </>
+        }
       />
 
       <div className="mb-6">
@@ -113,11 +128,18 @@ export default async function ProceduresPage({
                 <tbody className="divide-y divide-line">
                   {procedures.map((procedure) => (
                     <tr key={procedure.id} className="transition hover:bg-navy-50/40">
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-bold text-navy-950">
-                        {procedure.reference}
+                      <td className="whitespace-nowrap px-5 py-3">
+                        <Link
+                          href={`/procedures/${procedure.id}`}
+                          className="font-mono text-xs font-bold text-brand-700 hover:underline"
+                        >
+                          {procedure.reference}
+                        </Link>
                       </td>
                       <td className="px-5 py-3">
-                        <p className="font-semibold text-navy-950">{procedure.title}</p>
+                        <Link href={`/procedures/${procedure.id}`} className="font-semibold text-navy-950 hover:underline">
+                          {procedure.title}
+                        </Link>
                         <p className="mt-0.5 text-[10px] text-warning-700">
                           Exemple fictif – validation métier requise
                         </p>

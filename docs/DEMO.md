@@ -50,6 +50,17 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 7. **QR code** : ouvrir `/e/qr-spr-val-001` et vérifier la redirection vers la fiche équipement.
 8. **Technicien** : vérifier qu'il peut consulter l'équipement de son périmètre mais pas le modifier ni accéder à `/clients/new`.
 
+## Scénario 5 — Procédures et génération de checklist (6 minutes)
+
+1. **Connexion QSE** : `qse@demo.local`.
+2. **Procédures** : ouvrir `PROC-SSI-001`.
+3. **Version publiée** : ouvrir `v4`, montrer les étapes, critères et exigences.
+4. **Nouvelle version** : créer une version, ajouter une étape, la soumettre en revue, la valider puis la publier.
+5. **Immutabilité** : constater que les formulaires d'édition disparaissent après publication.
+6. **Familles** : ouvrir `/procedures/categories` et montrer les familles d'équipements.
+7. **Génération** : se connecter en administrateur, ouvrir l'intervention `WO-2026-0005`, générer les checklists.
+8. **Idempotence** : relancer la génération et constater qu'aucune checklist n'est dupliquée.
+
 ## Scénarios prévus aux lots suivants
 
 ### Sprinkler — du contrôle au rapport

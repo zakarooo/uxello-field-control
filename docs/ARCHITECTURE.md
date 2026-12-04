@@ -128,6 +128,17 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - L'upload vérifie la taille, le MIME, la signature binaire et le périmètre. Le téléchargement passe par `/api/documents/[id]` avec contrôle d'accès et audit.
 - L'historique équipement agrège les interventions, anomalies et documents.
 
+## Référentiel versionné et checklists (lot 2)
+
+- Les familles d'équipements sont gérées par les rôles `procedure:manage`.
+- Une procédure contient des versions successives : `draft`, `in_review`, `validated`, `published`, `archived`.
+- La création d'une nouvelle version clone les étapes de la dernière version.
+- Les étapes et documents sont modifiables uniquement en brouillon ou en revue ; les triggers PostgreSQL bloquent toute mutation sur une version publiée ou archivée.
+- La publication archive automatiquement les versions précédemment publiées de la même procédure.
+- La génération de checklists utilise la version liée à l'intervention si elle est publiée, sinon la dernière version publiée correspondant au type d'intervention et à la famille des équipements.
+- Une checklist est générée par équipement compatible, avec un snapshot des étapes (description, critère, type de contrôle, exigences mesure/photo/signature).
+- La génération est idempotente : une checklist existante pour le même équipement et la même version n'est pas dupliquée.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
@@ -140,9 +151,9 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 
 ## Tests
 
-- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires.
-- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé.
-- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé.
+- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures.
+- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération de checklists.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist.
 - La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
 
 ## Limites d'architecture du lot 0

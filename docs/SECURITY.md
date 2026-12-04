@@ -58,6 +58,8 @@
 - Téléchargement via `/api/documents/[id]` après contrôle de session, d'organisation et de périmètre site.
 - En-têtes `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
 - Téléchargement journalisé dans l'audit.
+- Les documents de procédure sont accessibles avec la permission `procedure:read`, après contrôle de l'organisation.
+- Les étapes et documents d'une version publiée ou archivée sont protégés par des triggers PostgreSQL.
 
 ### Requêtes et rendu
 
