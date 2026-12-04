@@ -25,6 +25,8 @@ import {
   resolveAnomalyAction,
   updateAnomalyStatusAction,
   updateCorrectiveActionStatusAction,
+  uploadAnomalyAttachmentAction,
+  uploadCorrectiveActionAttachmentAction,
   validateAnomalyResolutionAction,
   verifyCorrectiveActionAction,
 } from "@/server/actions/quality";
@@ -119,6 +121,18 @@ export default async function AnomalyDetailPage({
                     "—"
                   )}
                 </DefinitionItem>
+                <DefinitionItem label="Contrôle d'origine">
+                  {detail.anomaly.controlItemId && detail.anomaly.workOrderId ? (
+                    <Link
+                      href={`/work-orders/${detail.anomaly.workOrderId}/execute#item-${detail.anomaly.controlItemId}`}
+                      className="text-brand-700 hover:underline"
+                    >
+                      {detail.anomaly.controlLabel ?? "Contrôle"} · {detail.anomaly.controlResult ?? "—"}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </DefinitionItem>
                 <DefinitionItem label="Détectée le">{formatDateTime(detail.anomaly.detectedAt)}</DefinitionItem>
                 <DefinitionItem label="Détectée par">{detail.anomaly.detectedByName ?? "—"}</DefinitionItem>
                 <DefinitionItem label="Responsable">{detail.anomaly.responsibleName ?? "—"}</DefinitionItem>
@@ -129,6 +143,38 @@ export default async function AnomalyDetailPage({
               </dl>
               {detail.anomaly.description ? (
                 <p className="mt-5 border-t border-line pt-4 text-sm leading-6 text-muted">{detail.anomaly.description}</p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Photos et justificatifs privés de l'anomalie.">
+                Pièces justificatives
+              </CardTitle>
+              <Badge tone="neutral">{detail.attachments.length}</Badge>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {detail.attachments.length === 0 ? (
+                <p className="text-sm text-muted">Aucune pièce jointe.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {detail.attachments.map((attachment) => (
+                    <li key={attachment.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                      <span className="truncate text-xs text-navy-900">{attachment.fileName}</span>
+                      <a href={`/api/documents/${attachment.attachmentId}`} className="text-xs font-bold text-brand-700 hover:underline">
+                        Télécharger
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canManage ? (
+                <form action={uploadAnomalyAttachmentAction} className="mt-3 space-y-1.5 border-t border-line pt-3">
+                  <input type="hidden" name="anomalyId" value={detail.anomaly.id} />
+                  <input name="document" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.txt" className="block w-full rounded-lg border border-line bg-white px-2 py-1.5 text-[10px]" />
+                  <Button type="submit" size="sm" variant="secondary">Joindre un justificatif</Button>
+                </form>
               ) : null}
             </CardContent>
           </Card>
@@ -170,6 +216,25 @@ export default async function AnomalyDetailPage({
                             <ShieldCheck className="size-3.5" aria-hidden="true" />
                             Vérifier l&apos;action
                           </Button>
+                        </form>
+                      ) : null}
+                      {action.attachments.length > 0 ? (
+                        <ul className="mt-2 space-y-1 border-t border-line pt-2">
+                          {action.attachments.map((attachment) => (
+                            <li key={attachment.id} className="flex items-center justify-between gap-2 text-[10px]">
+                              <span className="truncate text-navy-800">{attachment.fileName}</span>
+                              <a href={`/api/documents/${attachment.attachmentId}`} className="font-bold text-brand-700 hover:underline">
+                                Télécharger
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {canManage ? (
+                        <form action={uploadCorrectiveActionAttachmentAction} className="mt-2 flex flex-wrap gap-1.5 border-t border-line pt-2">
+                          <input type="hidden" name="actionId" value={action.id} />
+                          <input name="document" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.txt" className="min-w-40 flex-1 rounded-lg border border-line bg-white px-2 py-1 text-[10px]" />
+                          <Button type="submit" size="sm" variant="secondary">Joindre</Button>
                         </form>
                       ) : null}
                     </li>

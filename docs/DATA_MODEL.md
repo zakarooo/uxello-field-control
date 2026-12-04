@@ -11,6 +11,11 @@ Le schéma complet est défini dans `src/db/schema.ts` et versionné dans `drizz
 - Migration `0000_initial_schema` : structure.
 - Migration `0001_audit_and_procedure_guards` : triggers et privilèges.
 - Migration `0002_archived_procedure_immutability` : immutabilité des versions archivées.
+- Migration `0003_procedure_documents_and_criteria` : documents de procédure et critères.
+- Migration `0004_procedure_steps_immutability` : immutabilité des étapes publiées.
+- Migration `0005_checklist_response_attachments` : photos privées de réponses.
+- Migration `0006_intelligent_checklists` : règles conditionnelles, commentaires, matrice de gravité, pièces jointes et anti-doublon d'anomalie.
+- Migration `0007_left_goliath` : demandes de fiche manquante.
 
 ## Organisation et identité
 
@@ -70,26 +75,34 @@ La génération de checklists crée un snapshot des étapes dans `checklist_item
 | `work_order_assignments` | Affectations utilisateur / rôle sur l'intervention |
 | `work_order_equipment` | Équipements concernés |
 | `checklists` | Instance de checklist rattachée à une version de procédure |
-| `checklist_items` | Points de contrôle générés (snapshot) |
+| `checklist_items` | Points de contrôle générés (snapshot), règle conditionnelle et statut d'applicabilité |
 | `checklist_responses` | Résultat, justification, commentaire, horodatage |
-| `checklist_response_attachments` | Photos privées rattachées à une réponse |
+| `checklist_response_attachments` | Photos et documents privés rattachés à une réponse |
 | `measurement_thresholds` | Seuils configurables, avec source et validation expert |
-| `measurements` | Valeur, unité, instrument, résultat, technicien |
+| `measurements` | Valeur, unité, instrument, résultat, technicien, justificatif éventuel |
+| `procedure_requests` | Demande tracée d'une fiche manquante pour un équipement |
 
 Types d'intervention : préventive, corrective, dépannage, travaux, vérification périodique, mise en service.
 
 Résultats de contrôle : `conforme`, `non_conforme`, `non_applicable`, `non_teste`.
 
+Applicabilité d'un contrôle : `applicable`, `pending`, `skipped`. Un contrôle `skipped` conserve sa règle et son motif, et ne peut jamais être enregistré conforme automatiquement.
+
 `NON_TESTE` n'est jamais compté comme conforme. Les résultats `NON_APPLICABLE` et `NON_TESTE` exigent une justification.
 
 Aucun seuil réglementaire n'est fourni par défaut. Un seuil non validé ne permet pas de calculer une conformité.
+
+La clôture est refusée côté serveur s'il manque un résultat obligatoire applicable, une mesure requise, une photo requise, une signature requise, si un point d'arrêt bloquant n'est pas levé ou si une anomalie critique reste ouverte.
 
 ## Qualité et sécurité
 
 | Table | Rôle |
 |---|---|
-| `anomalies` | Anomalie, gravité, priorité, détection, échéance, preuve de résolution |
+| `anomalies` | Anomalie, gravité, priorité, détection, échéance, preuve de résolution, lien vers le contrôle d'origine |
+| `anomaly_severity_rules` | Matrice indicative de gravité / priorité par famille |
+| `anomaly_attachments` | Pièces jointes privées d'une anomalie |
 | `corrective_actions` | Action corrective, responsable, échéance, statut |
+| `corrective_action_attachments` | Pièces jointes privées d'une action corrective |
 | `authorizations` | Opération sensible : neutralisation, inhibition, essai, remise en service |
 | `stop_points` | Point d'arrêt bloquant et preuve de levée |
 

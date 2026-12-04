@@ -34,6 +34,59 @@ function firstError(error: { issues: Array<{ message: string }> }): string {
   return error.issues[0]?.message ?? "Données invalides.";
 }
 
+function buildStepAutomation(data: {
+  conditionType?: "always" | "previous_result" | "equipment_status";
+  conditionStepPosition?: string;
+  conditionResult?: "conforme" | "non_conforme" | "non_applicable" | "non_teste";
+  conditionEquipmentStatus?: string;
+  conditionLabel?: string | null;
+  commentConforme?: string | null;
+  commentNonConforme?: string | null;
+  commentNonApplicable?: string | null;
+  commentNonTeste?: string | null;
+}): { rule: Record<string, unknown> | null; label: string | null; templates?: Record<string, string>; error?: string } {
+  let rule: Record<string, unknown> | null = null;
+  if (data.conditionType === "previous_result") {
+    const position = Number(data.conditionStepPosition);
+    if (!Number.isInteger(position) || position < 1) {
+      return { rule: null, label: null, error: "Position du contrôle précédent invalide." };
+    }
+    if (!data.conditionResult) {
+      return { rule: null, label: null, error: "Résultat attendu du contrôle précédent requis." };
+    }
+    rule = {
+      type: "previous_result",
+      stepPosition: position,
+      operator: "equals",
+      value: data.conditionResult,
+      label: data.conditionLabel ?? undefined,
+    };
+  } else if (data.conditionType === "equipment_status") {
+    if (!data.conditionEquipmentStatus) {
+      return { rule: null, label: null, error: "État d'équipement attendu requis." };
+    }
+    rule = {
+      type: "equipment_status",
+      operator: "equals",
+      value: data.conditionEquipmentStatus,
+      label: data.conditionLabel ?? undefined,
+    };
+  }
+
+  const entries = [
+    ["conforme", data.commentConforme],
+    ["non_conforme", data.commentNonConforme],
+    ["non_applicable", data.commentNonApplicable],
+    ["non_teste", data.commentNonTeste],
+  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
+
+  return {
+    rule,
+    label: data.conditionLabel ?? null,
+    templates: entries.length > 0 ? Object.fromEntries(entries) : undefined,
+  };
+}
+
 async function audit(
   actor: Awaited<ReturnType<typeof requireActor>>,
   action: "create" | "update" | "validate",
@@ -389,11 +442,21 @@ export async function addProcedureStepAction(formData: FormData): Promise<void> 
     .orderBy(desc(procedureSteps.position))
     .limit(1);
 
+  const nextPosition = (maxPosition[0]?.position ?? 0) + 1;
+  const automation = buildStepAutomation(parsed.data);
+  if (automation.error) fail(path, automation.error);
+  if (
+    automation.rule?.type === "previous_result" &&
+    Number(automation.rule.stepPosition) >= nextPosition
+  ) {
+    fail(path, "Un contrôle conditionnel doit référencer une étape précédente.");
+  }
+
   const [created] = await db
     .insert(procedureSteps)
     .values({
       procedureVersionId: versionId,
-      position: (maxPosition[0]?.position ?? 0) + 1,
+      position: nextPosition,
       title: parsed.data.title,
       description: parsed.data.description,
       criteria: parsed.data.criteria,
@@ -403,6 +466,9 @@ export async function addProcedureStepAction(formData: FormData): Promise<void> 
       measurementUnit: parsed.data.measurementUnit,
       requiresPhoto: parsed.data.requiresPhoto,
       requiresSignature: parsed.data.requiresSignature,
+      conditionRule: automation.rule,
+      conditionLabel: automation.label,
+      commentTemplates: automation.templates,
     })
     .returning({ id: procedureSteps.id });
 
@@ -423,6 +489,22 @@ export async function updateProcedureStepAction(formData: FormData): Promise<voi
   const parsed = procedureStepFormSchema.safeParse(formObject(formData));
   if (!parsed.success) fail(path, firstError(parsed.error));
 
+  const current = await db
+    .select({ position: procedureSteps.position })
+    .from(procedureSteps)
+    .where(and(eq(procedureSteps.id, stepId), eq(procedureSteps.procedureVersionId, versionId)))
+    .limit(1);
+  if (!current[0]) fail(path, "Étape introuvable.");
+
+  const automation = buildStepAutomation(parsed.data);
+  if (automation.error) fail(path, automation.error);
+  if (
+    automation.rule?.type === "previous_result" &&
+    Number(automation.rule.stepPosition) >= current[0].position
+  ) {
+    fail(path, "Un contrôle conditionnel doit référencer une étape précédente.");
+  }
+
   await db
     .update(procedureSteps)
     .set({
@@ -435,6 +517,9 @@ export async function updateProcedureStepAction(formData: FormData): Promise<voi
       measurementUnit: parsed.data.measurementUnit,
       requiresPhoto: parsed.data.requiresPhoto,
       requiresSignature: parsed.data.requiresSignature,
+      conditionRule: automation.rule,
+      conditionLabel: automation.label,
+      commentTemplates: automation.templates,
     })
     .where(and(eq(procedureSteps.id, stepId), eq(procedureSteps.procedureVersionId, versionId)));
 
@@ -615,12 +700,24 @@ export async function generateChecklistsAction(formData: FormData): Promise<void
   const workOrderId = String(formData.get("workOrderId") ?? "");
   const result = await generateChecklistsForWorkOrder(actor, workOrderId);
   if (!result.ok) fail(`/work-orders/${workOrderId}`, result.error);
+  if (result.created === 0 && result.missing.length > 0) {
+    fail(
+      `/work-orders/${workOrderId}`,
+      `Aucune checklist créée. ${result.missing
+        .slice(0, 3)
+        .map((item) => `${item.internalRef} (${item.categoryName})`)
+        .join(", ")}${result.missing.length > 3 ? "…" : ""}`,
+    );
+  }
 
   await audit(actor, "create", "checklists", workOrderId, {
     created: result.created,
     skipped: result.skipped,
-    version: result.versionLabel,
+    generated: result.generated.map((item) => item.versionLabel),
+    missing: result.missing.map((item) => item.internalRef),
   });
   revalidatePath(`/work-orders/${workOrderId}`);
-  redirect(`/work-orders/${workOrderId}?generated=${result.created}&skipped=${result.skipped}`);
+  redirect(
+    `/work-orders/${workOrderId}?generated=${result.created}&skipped=${result.skipped}&missing=${result.missing.length}`,
+  );
 }

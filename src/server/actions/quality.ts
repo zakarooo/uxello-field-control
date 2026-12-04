@@ -6,12 +6,17 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import {
   anomalies,
+  anomalyAttachments,
+  anomalySeverityRules,
+  attachments,
   authorizations,
   checklistItems,
   checklistResponses,
   checklists,
+  correctiveActionAttachments,
   correctiveActions,
   equipment,
+  equipmentCategories,
   memberships,
   stopPoints,
   workOrders,
@@ -20,6 +25,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import {
   anomalyFormSchema,
   anomalyResolutionFormSchema,
+  anomalySeverityRuleFormSchema,
   authorizationFormSchema,
   correctiveActionFormSchema,
   formObject,
@@ -28,6 +34,7 @@ import {
 import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
 import { writeAudit } from "@/server/audit";
+import { storeDocument } from "@/server/storage/local";
 
 function fail(path: string, message: string): never {
   const separator = path.includes("?") ? "&" : "?";
@@ -179,6 +186,14 @@ export async function createAnomalyAction(formData: FormData): Promise<void> {
     if (!response[0] || response[0].equipmentId !== parsed.data.equipmentId) {
       fail(fallback, "Réponse de contrôle invalide.");
     }
+    const existingAnomaly = await db
+      .select({ id: anomalies.id })
+      .from(anomalies)
+      .where(eq(anomalies.checklistResponseId, parsed.data.checklistResponseId))
+      .limit(1);
+    if (existingAnomaly[0]) {
+      redirect(`/anomalies/${existingAnomaly[0].id}`);
+    }
   }
 
   const reference = `ANO-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
@@ -313,8 +328,7 @@ export async function closeAnomalyAction(formData: FormData): Promise<void> {
 /* Actions correctives                                                        */
 /* -------------------------------------------------------------------------- */
 
-export async function createCorrectiveActionAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
+export async function createCorrectiveActionAction(formData: FormData): Promise<void> {  const actor = await requireActor();
   const anomalyId = String(formData.get("anomalyId") ?? "");
   const anomaly = await loadAnomaly(actor, anomalyId);
   if (!anomaly || !canManageAnomaly(actor)) redirect("/forbidden");
@@ -625,4 +639,127 @@ export async function releaseStopPointAction(formData: FormData): Promise<void> 
   await audit(actor, "update", "stop_point", stopPointId, { status: "released" });
   revalidatePath(`/work-orders/${stopPoint.workOrderId}`);
   redirect(`/work-orders/${stopPoint.workOrderId}`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Matrice de gravité des anomalies                                           */
+/* -------------------------------------------------------------------------- */
+
+export async function createAnomalySeverityRuleAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.ANOMALY_MANAGE);
+  const parsed = anomalySeverityRuleFormSchema.safeParse(formObject(formData));
+  if (!parsed.success) fail("/anomalies/rules", firstError(parsed.error));
+
+  if (parsed.data.equipmentCategoryId) {
+    const category = await db
+      .select({ id: equipmentCategories.id })
+      .from(equipmentCategories)
+      .where(
+        and(
+          eq(equipmentCategories.id, parsed.data.equipmentCategoryId),
+          eq(equipmentCategories.organizationId, actor.organizationId),
+        ),
+      )
+      .limit(1);
+    if (!category[0]) fail("/anomalies/rules", "Famille d'équipement invalide.");
+  }
+
+  const [created] = await db
+    .insert(anomalySeverityRules)
+    .values({
+      organizationId: actor.organizationId,
+      equipmentCategoryId: parsed.data.equipmentCategoryId,
+      label: parsed.data.label,
+      severity: parsed.data.severity,
+      priority: parsed.data.priority,
+      isActive: parsed.data.isActive,
+    })
+    .returning({ id: anomalySeverityRules.id });
+
+  await audit(actor, "create", "anomaly_severity_rule", created.id, { ...parsed.data });
+  revalidatePath("/anomalies/rules");
+  redirect("/anomalies/rules");
+}
+
+export async function uploadAnomalyAttachmentAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const anomalyId = String(formData.get("anomalyId") ?? "");
+  const anomaly = await loadAnomaly(actor, anomalyId);
+  if (!anomaly || !canManageAnomaly(actor)) redirect("/forbidden");
+
+  const file = formData.get("document");
+  if (!(file instanceof File)) fail(`/anomalies/${anomalyId}`, "Aucun justificatif fourni.");
+
+  let stored;
+  try {
+    stored = await storeDocument(file, actor.organizationId);
+  } catch (error) {
+    fail(`/anomalies/${anomalyId}`, error instanceof Error ? error.message : "Fichier invalide.");
+  }
+
+  const [attachment] = await db
+    .insert(attachments)
+    .values({
+      organizationId: actor.organizationId,
+      uploadedBy: actor.userId,
+      kind: stored.mimeType.startsWith("image/") ? "photo" : "document",
+      fileName: stored.fileName,
+      storageKey: stored.storageKey,
+      mimeType: stored.mimeType,
+      sizeBytes: stored.sizeBytes,
+      sha256: stored.sha256,
+    })
+    .returning({ id: attachments.id });
+
+  await db.insert(anomalyAttachments).values({ anomalyId, attachmentId: attachment.id });
+  await audit(actor, "create", "anomaly_attachment", anomalyId, { fileName: stored.fileName });
+  revalidatePath(`/anomalies/${anomalyId}`);
+  redirect(`/anomalies/${anomalyId}`);
+}
+
+export async function uploadCorrectiveActionAttachmentAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const actionId = String(formData.get("actionId") ?? "");
+  const rows = await db
+    .select({ anomalyId: correctiveActions.anomalyId })
+    .from(correctiveActions)
+    .where(eq(correctiveActions.id, actionId))
+    .limit(1);
+  if (!rows[0]) redirect("/forbidden");
+  const anomaly = await loadAnomaly(actor, rows[0].anomalyId);
+  if (!anomaly || !canManageAnomaly(actor)) redirect("/forbidden");
+
+  const file = formData.get("document");
+  if (!(file instanceof File)) fail(`/anomalies/${anomaly.id}`, "Aucun justificatif fourni.");
+
+  let stored;
+  try {
+    stored = await storeDocument(file, actor.organizationId);
+  } catch (error) {
+    fail(`/anomalies/${anomaly.id}`, error instanceof Error ? error.message : "Fichier invalide.");
+  }
+
+  const [attachment] = await db
+    .insert(attachments)
+    .values({
+      organizationId: actor.organizationId,
+      uploadedBy: actor.userId,
+      kind: stored.mimeType.startsWith("image/") ? "photo" : "document",
+      fileName: stored.fileName,
+      storageKey: stored.storageKey,
+      mimeType: stored.mimeType,
+      sizeBytes: stored.sizeBytes,
+      sha256: stored.sha256,
+    })
+    .returning({ id: attachments.id });
+
+  await db
+    .insert(correctiveActionAttachments)
+    .values({ correctiveActionId: actionId, attachmentId: attachment.id });
+  await audit(actor, "create", "corrective_action_attachment", actionId, {
+    fileName: stored.fileName,
+  });
+  revalidatePath(`/anomalies/${anomaly.id}`);
+  redirect(`/anomalies/${anomaly.id}`);
 }

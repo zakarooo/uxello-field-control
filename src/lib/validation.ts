@@ -131,6 +131,17 @@ export const procedureStepFormSchema = z.object({
   measurementUnit: optionalText,
   requiresPhoto: checkbox,
   requiresSignature: checkbox,
+  conditionType: z.enum(["always", "previous_result", "equipment_status"]).optional().default("always"),
+  conditionStepPosition: z.string().trim().optional(),
+  conditionResult: z.enum(["conforme", "non_conforme", "non_applicable", "non_teste"]).optional(),
+  conditionEquipmentStatus: z
+    .enum(["in_service", "degraded", "out_of_service", "decommissioned"])
+    .optional(),
+  conditionLabel: optionalText,
+  commentConforme: optionalText,
+  commentNonConforme: optionalText,
+  commentNonApplicable: optionalText,
+  commentNonTeste: optionalText,
 });
 
 export const workOrderFormSchema = z.object({
@@ -235,6 +246,14 @@ export const authorizationFormSchema = z.object({
 export const stopPointFormSchema = z.object({
   label: z.string().trim().min(2, "Libellé trop court").max(200),
   authorizationId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+});
+
+export const anomalySeverityRuleFormSchema = z.object({
+  label: z.string().trim().min(2, "Libellé requis").max(120),
+  equipmentCategoryId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  severity: z.enum(["low", "medium", "high", "critical"]),
+  priority: z.enum(["low", "medium", "high", "critical"]),
+  isActive: checkbox,
 });
 
 export const allowedMimeTypes = [

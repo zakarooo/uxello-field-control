@@ -43,6 +43,20 @@
       "when": 1796380220633,
       "tag": "0005_checklist_response_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796390794904,
+      "tag": "0006_intelligent_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796392564270,
+      "tag": "0007_left_goliath",
+      "breakpoints": true
     }
   ]
 }

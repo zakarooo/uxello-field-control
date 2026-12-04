@@ -593,7 +593,7 @@ async function seed() {
   const checklistItemValues = [
     { id: uuid(701), label: "Contrôle visuel du poste de contrôle", result: "conforme" as const, justification: null, comment: "Aucun défaut visible.", order: 1 },
     { id: uuid(702), label: "Relevé de la pression amont", result: "conforme" as const, justification: null, comment: "Valeur relevée dans la plage fictive de démonstration.", order: 2 },
-    { id: uuid(703), label: "Essai du dispositif d'alarme", result: "non_teste" as const, justification: "Essai non réalisé : présence d'activité incompatible avec l'essai.", comment: "ì replanifier.", order: 3 },
+    { id: uuid(703), label: "Essai du dispositif d'alarme", result: "non_teste" as const, justification: "Essai non réalisé : présence d'activité incompatible avec l'essai.", comment: "À replanifier.", order: 3 },
     { id: uuid(704), label: "Contrôle des vannes", result: "conforme" as const, justification: null, comment: "Vannes accessibles et en position.", order: 4 },
   ];
   await db.insert(checklistItems).values(

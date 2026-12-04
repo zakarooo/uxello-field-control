@@ -147,8 +147,8 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Saisie des contrôles conditionnée au statut `in_progress` et au périmètre.
 - Réponses upsertées par point de contrôle, avec justification obligatoire pour `NON_APPLICABLE` et `NON_TESTE`.
 - Mesures rattachées à une réponse et à un équipement ; résultat calculé uniquement si un seuil validé existe, sinon `indeterminate`.
-- Photos rattachées à une réponse via `checklist_response_attachments`.
-- Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire manque ou si un point d'arrêt bloquant reste ouvert.
+- Photos et documents rattachés à une réponse via `checklist_response_attachments`, avec validation de format, taille, SHA-256 et audit.
+- Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire applicable, une mesure requise, une photo requise ou une signature requise manque, si un point d'arrêt bloquant reste ouvert ou si une anomalie critique est encore ouverte.
 - La validation finale et la clôture restent au lot 5.
 
 ## Qualité et sécurité (lot 4)
@@ -163,6 +163,20 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Le registre `/authorizations` est filtré par périmètre de site.
 - Les permissions `anomaly:*`, `authorization:*`, `validation:perform` et `work_order:manage` sont vérifiées côté serveur.
 
+## Moteur intelligent des fiches (lot 4.5)
+
+- Génération automatique après ajout d'équipement, affectation ou démarrage, et génération manuelle idempotente.
+- Résolution explicite par version liée à l'intervention, sinon dernière version publiée par famille et type d'intervention.
+- Une checklist par équipement ; les équipements sans procédure sont listés sans sélection arbitraire.
+- Demande de fiche manquante tracée dans `procedure_requests`, visible sur l'intervention.
+- Règles conditionnelles : résultat d'un contrôle précédent ou état de l'équipement ; états `applicable`, `pending`, `skipped`.
+- Un contrôle ignoré conserve sa règle et son motif et n'est jamais conforme automatiquement.
+- Commentaires proposés par résultat, rendus avec le libellé et la référence équipement, puis modifiables par le technicien.
+- Anomalie préremplie depuis un contrôle non conforme ; lien direct et index unique anti-doublon.
+- Matrice de gravité indicative par famille, configurable et confirmée par le technicien.
+- Pièces jointes privées pour réponses, mesures, anomalies et actions correctives.
+- Blocage serveur de clôture centralisé dans `getWorkOrderClosureBlockers`.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
@@ -175,9 +189,9 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 
 ## Tests
 
-- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures.
-- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération de checklists.
-- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain, mesure, anomalie critique, autorisations et points d'arrêt.
+- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures, règles conditionnelles et commentaires proposés.
+- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération mono/multi-équipement, familles mixtes, absence de procédure, idempotence, règles conditionnelles, blocages de clôture, demandes de fiche et anti-doublon d'anomalie.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain, mesure, commentaire proposé, photo, anomalie préremplie, clôture bloquée, demande de fiche, mobile 390 px, anomalie critique, autorisations et points d'arrêt.
 - La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
 
 ## Limites d'architecture du lot 0

@@ -241,7 +241,7 @@ describe("référentiel et checklists", () => {
     );
   });
 
-  it("refuse une génération sans procédure publiée applicable", async () => {
+  it("signale une génération sans procédure publiée applicable", async () => {
     const fixture = await createFixture();
     const actor = actorFor(fixture.organizationId);
     await db
@@ -250,6 +250,10 @@ describe("référentiel et checklists", () => {
       .where(eq(procedureVersions.id, fixture.versionId));
 
     const result = await generateChecklistsForWorkOrder(actor, fixture.workOrderId);
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.created).toBe(0);
+    expect(result.skipped).toBe(0);
+    expect(result.missing).toHaveLength(1);
   });
 });

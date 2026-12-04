@@ -10,6 +10,7 @@ import {
   Play,
   Ruler,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import {
   Badge,
@@ -27,6 +28,7 @@ import {
   type BadgeTone,
 } from "@/components/ui";
 import { FormError } from "@/components/form-fields";
+import { ChecklistResponseForm } from "@/components/checklist-response-form";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   CHECKLIST_RESULT_LABELS,
@@ -37,12 +39,14 @@ import {
 import {
   addMeasurementAction,
   completeWorkOrderAction,
-  respondChecklistItemAction,
+  signChecklistItemAction,
   startWorkOrderAction,
   uploadChecklistPhotoAction,
+  uploadMeasurementAttachmentAction,
 } from "@/server/actions/execution";
 import { can, requireActor } from "@/server/auth/actor";
 import { getExecutionWorkspace } from "@/server/services/execution";
+import { getAnomalySuggestion } from "@/server/services/quality";
 
 export const metadata: Metadata = { title: "Exécution de l'intervention" };
 
@@ -54,13 +58,6 @@ const resultOptions = [
   { value: "non_applicable", label: "Non applicable", tone: "neutral" as BadgeTone },
   { value: "non_teste", label: "Non testé", tone: "warning" as BadgeTone },
 ];
-
-const resultRadioStyles: Record<string, string> = {
-  conforme: "peer-checked:border-success-600 peer-checked:bg-success-50 peer-checked:text-success-700",
-  non_conforme: "peer-checked:border-danger-500 peer-checked:bg-danger-50 peer-checked:text-danger-700",
-  non_applicable: "peer-checked:border-navy-400 peer-checked:bg-navy-50 peer-checked:text-navy-800",
-  non_teste: "peer-checked:border-warning-600 peer-checked:bg-warning-50 peer-checked:text-warning-700",
-};
 
 const measurementTones: Record<string, BadgeTone> = {
   within_range: "success",
@@ -91,6 +88,20 @@ export default async function WorkOrderExecutionPage({
   const blockingStopPoints = workspace.stopPoints.filter(
     (point) => point.blocking && point.status !== "released",
   );
+  const anomalySuggestions = new Map<
+    string,
+    Awaited<ReturnType<typeof getAnomalySuggestion>>
+  >();
+  if (canCreateAnomaly) {
+    for (const checklist of workspace.checklists) {
+      if (checklist.equipmentId) {
+        anomalySuggestions.set(
+          checklist.id,
+          await getAnomalySuggestion(actor, checklist.equipmentId),
+        );
+      }
+    }
+  }
   const allItems = workspace.checklists.flatMap((checklist) => checklist.items);
   const mandatoryMissing = allItems.filter(
     (item) => item.isMandatory && !item.response?.result,
@@ -197,8 +208,10 @@ export default async function WorkOrderExecutionPage({
         </Card>
       ) : (
         <div className="space-y-4">
-          {workspace.checklists.map((checklist) => (
-            <Card key={checklist.id}>
+          {workspace.checklists.map((checklist) => {
+            const anomalySuggestion = anomalySuggestions.get(checklist.id);
+            return (
+              <Card key={checklist.id}>
               <CardHeader>
                 <div>
                   <CardTitle description={`${checklist.procedureReference} · v${checklist.versionNumber}`}>
@@ -243,7 +256,7 @@ export default async function WorkOrderExecutionPage({
                           {item.isMandatory ? <Badge tone="warning">Obligatoire</Badge> : <Badge tone="neutral">Facultatif</Badge>}
                           {item.requiresMeasurement ? <Badge tone="purple"><Ruler className="size-3" /> Mesure</Badge> : null}
                           {item.requiresPhoto ? <Badge tone="info"><Camera className="size-3" /> Photo</Badge> : null}
-                          {item.requiresSignature ? <Badge tone="warning">Signature (lot 5)</Badge> : null}
+                          {item.requiresSignature ? <Badge tone="warning">Signature requise</Badge> : null}
                         </div>
                       </div>
 
@@ -263,7 +276,7 @@ export default async function WorkOrderExecutionPage({
                       {item.response?.result === "non_conforme" && canCreateAnomaly && checklist.equipmentId ? (
                         <div className="mt-2">
                           <Link
-                            href={`/anomalies/new?workOrder=${workspace.workOrder.id}&equipment=${checklist.equipmentId}&response=${item.response.id}&title=${encodeURIComponent(`Non-conformité : ${item.label}`)}`}
+                            href={`/anomalies/new?workOrder=${workspace.workOrder.id}&equipment=${checklist.equipmentId}&response=${item.response.id}&title=${encodeURIComponent(`Non-conformité : ${item.label}`)}&severity=${anomalySuggestion?.severity ?? "medium"}&priority=${anomalySuggestion?.priority ?? "medium"}&description=${encodeURIComponent(`Contrôle non conforme « ${item.label} » sur l'équipement ${checklist.equipmentRef ?? ""}. ${item.response.comment ?? ""}`.trim())}`}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-bold text-danger-700 hover:bg-danger-100"
                           >
                             <ShieldAlert className="size-3.5" aria-hidden="true" />
@@ -272,145 +285,168 @@ export default async function WorkOrderExecutionPage({
                         </div>
                       ) : null}
 
-                      {editable && item.response?.id ? (
-                        <>
-                          <form action={respondChecklistItemAction} className="mt-3 space-y-2">
-                            <input type="hidden" name="itemId" value={item.id} />
-                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                              {resultOptions.map((option) => (
-                                <label key={option.value} className="cursor-pointer">
-                                  <input
-                                    type="radio"
-                                    name="result"
-                                    value={option.value}
-                                    defaultChecked={item.response?.result === option.value}
-                                    className="peer sr-only"
-                                    required
-                                  />
-                                  <span
-                                    className={`flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-2 text-center text-xs font-semibold text-muted transition ${resultRadioStyles[option.value]}`}
-                                  >
-                                    {option.label}
-                                  </span>
-                                </label>
-                              ))}
-                            </div>
-                            <textarea
-                              name="justification"
-                              defaultValue={item.response?.justification ?? ""}
-                              rows={2}
-                              placeholder="Justification obligatoire pour Non applicable ou Non testé"
-                              className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
-                            />
-                            <textarea
-                              name="comment"
-                              defaultValue={item.response?.comment ?? ""}
-                              rows={2}
-                              placeholder="Commentaire (optionnel)"
-                              className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
-                            />
-                            <Button type="submit" size="sm">
-                              Enregistrer le contrôle
-                            </Button>
-                          </form>
+                      {editable && item.applicabilityStatus === "skipped" ? (
+  <div className="mt-3 rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-warning-900">
+    <p className="font-semibold">Contrôle non applicable par règle</p>
+    <p className="mt-1">{item.skipReason ?? item.conditionLabel ?? "Condition non satisfaite."}</p>
+  </div>
+) : null}
 
-                          <div className="mt-4 grid gap-3 lg:grid-cols-2">
-                            <div className="rounded-lg border border-line p-3">
-                              <p className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
-                                <Ruler className="size-3.5" aria-hidden="true" />
-                                Mesures
-                              </p>
-                              {item.measurements.length > 0 ? (
-                                <ul className="mt-2 space-y-1.5 text-xs">
-                                  {item.measurements.map((measurement) => (
-                                    <li key={measurement.id} className="flex flex-wrap items-center gap-2">
-                                      <span className="font-semibold text-navy-950">
-                                        {measurement.value ?? "—"} {measurement.unit}
-                                      </span>
-                                      <Badge tone={measurementTones[measurement.result] ?? "neutral"}>
-                                        {MEASUREMENT_RESULT_LABELS[measurement.result] ?? measurement.result}
-                                      </Badge>
-                                      <span className="text-muted">{measurement.instrument ?? ""}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="mt-1 text-xs text-muted">Aucune mesure.</p>
-                              )}
-                              <form action={addMeasurementAction} className="mt-2 space-y-2">
-                                <input type="hidden" name="responseId" value={item.response.id} />
-                                <div className="grid grid-cols-2 gap-2">
-                                  <input name="value" type="number" step="any" required placeholder="Valeur *" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
-                                  <input name="unit" required defaultValue={item.measurementUnit ?? ""} placeholder="Unité *" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
-                                </div>
-                                <div className="grid grid-cols-2 gap-2">
-                                  <input name="instrument" placeholder="Instrument" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
-                                  <input name="instrumentRef" placeholder="Référence instrument" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
-                                </div>
-                                <input name="comment" placeholder="Commentaire" className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs" />
-                                <Button type="submit" size="sm" variant="secondary">Ajouter la mesure</Button>
-                                <p className="text-[10px] leading-4 text-muted">
-                                  Aucun seuil validé n&apos;est configuré pour cette famille : le résultat reste indéterminé.
-                                </p>
-                              </form>
-                            </div>
+{editable && item.applicabilityStatus === "pending" ? (
+  <div className="mt-3 rounded-lg border border-line bg-navy-50 px-3 py-2 text-xs text-muted">
+    {item.skipReason ?? `En attente du contrôle ${item.conditionLabel ?? "précédent"}.`}
+  </div>
+) : null}
 
-                            <div className="rounded-lg border border-line p-3">
-                              <p className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
-                                <Camera className="size-3.5" aria-hidden="true" />
-                                Photos
-                              </p>
-                              {item.photos.length > 0 ? (
-                                <div className="mt-2 grid grid-cols-2 gap-2">
-                                  {item.photos.map((photo) => (
-                                    <a key={photo.id} href={`/api/documents/${photo.attachmentId}`} className="block">
-                                      <Image
-                                        src={`/api/documents/${photo.attachmentId}`}
-                                        alt={photo.fileName}
-                                        width={240}
-                                        height={160}
-                                        unoptimized
-                                        className="h-24 w-full rounded-lg border border-line object-cover"
-                                      />
-                                    </a>
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className="mt-1 text-xs text-muted">Aucune photo.</p>
-                              )}
-                              <form action={uploadChecklistPhotoAction} className="mt-2 space-y-2">
-                                <input type="hidden" name="responseId" value={item.response.id} />
-                                <input name="photo" type="file" required accept="image/jpeg,image/png,image/webp" className="block w-full rounded-lg border border-line bg-white px-2 py-1.5 text-[11px]" />
-                                <Button type="submit" size="sm" variant="secondary">Ajouter la photo</Button>
-                              </form>
-                            </div>
-                          </div>
-                        </>
-                      ) : null}
+{editable && item.applicabilityStatus === "applicable" ? (
+  <>
+    <ChecklistResponseForm
+      itemId={item.id}
+      label={item.label}
+      equipmentRef={checklist.equipmentRef ?? "équipement"}
+      templates={item.commentTemplates}
+      defaultResult={item.response?.result ?? null}
+      defaultJustification={item.response?.justification ?? null}
+      defaultComment={item.response?.comment ?? null}
+    />
 
-                      {editable && !item.response?.id ? (
-                        <form action={respondChecklistItemAction} className="mt-3 space-y-2">
-                          <input type="hidden" name="itemId" value={item.id} />
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            {resultOptions.map((option) => (
-                              <label key={option.value} className="cursor-pointer">
-                                <input type="radio" name="result" value={option.value} className="peer sr-only" required />
-                                <span className={`flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-2 text-center text-xs font-semibold text-muted transition ${resultRadioStyles[option.value]}`}>
-                                  {option.label}
-                                </span>
-                              </label>
-                            ))}
-                          </div>
-                          <textarea name="justification" rows={2} placeholder="Justification obligatoire pour Non applicable ou Non testé" className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm" />
-                          <textarea name="comment" rows={2} placeholder="Commentaire (optionnel)" className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm" />
-                          <Button type="submit" size="sm">Enregistrer le contrôle</Button>
-                          <p className="text-[10px] leading-4 text-muted">
-                            Les mesures et photos seront disponibles après enregistrement du résultat.
-                          </p>
-                        </form>
-                      ) : null}
+    {item.response?.id ? (
+      <>
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-lg border border-line p-3">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+              <Ruler className="size-3.5" aria-hidden="true" />
+              Mesures
+            </p>
+            {item.measurements.length > 0 ? (
+              <ul className="mt-2 space-y-1.5 text-xs">
+                {item.measurements.map((measurement) => (
+                  <li key={measurement.id} className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-navy-950">
+                      {measurement.value ?? "—"} {measurement.unit}
+                    </span>
+                    <Badge tone={measurementTones[measurement.result] ?? "neutral"}>
+                      {MEASUREMENT_RESULT_LABELS[measurement.result] ?? measurement.result}
+                    </Badge>
+                    <span className="text-muted">{measurement.instrument ?? ""}</span>
+                    {measurement.attachmentId ? (
+                      <a
+                        href={`/api/documents/${measurement.attachmentId}`}
+                        className="font-semibold text-brand-700 hover:underline"
+                      >
+                        Justificatif
+                      </a>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-xs text-muted">Aucune mesure.</p>
+            )}
+            <form action={addMeasurementAction} className="mt-2 space-y-2">
+              <input type="hidden" name="responseId" value={item.response.id} />
+              <div className="grid grid-cols-2 gap-2">
+                <input name="value" type="number" step="any" required placeholder="Valeur *" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
+                <input name="unit" required defaultValue={item.measurementUnit ?? ""} placeholder="Unité *" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input name="instrument" placeholder="Instrument" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
+                <input name="instrumentRef" placeholder="Référence instrument" className="h-9 rounded-lg border border-line bg-white px-2 text-xs" />
+              </div>
+              <input name="comment" placeholder="Commentaire" className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs" />
+              <Button type="submit" size="sm" variant="secondary">Ajouter la mesure</Button>
+              <p className="text-[10px] leading-4 text-muted">
+                Aucun seuil validé n&apos;est configuré pour cette famille : le résultat reste indéterminé.
+              </p>
+            </form>
+            {item.measurements.length > 0 ? (
+              <form action={uploadMeasurementAttachmentAction} className="mt-2 space-y-1.5 border-t border-line pt-2">
+                <input type="hidden" name="measurementId" value={item.measurements[item.measurements.length - 1].id} />
+                <input name="document" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.txt" className="block w-full rounded-lg border border-line bg-white px-2 py-1.5 text-[10px]" />
+                <Button type="submit" size="sm" variant="secondary">Joindre un justificatif</Button>
+              </form>
+            ) : null}
+          </div>
 
-                      {!editable && !item.response?.result ? (
+          <div className="rounded-lg border border-line p-3">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+              <Camera className="size-3.5" aria-hidden="true" />
+              Photos et documents
+            </p>
+            {item.photos.length > 0 ? (
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {item.photos.map((photo) => (
+                  <a key={photo.id} href={`/api/documents/${photo.attachmentId}`} className="block">
+                    {photo.mimeType.startsWith("image/") ? (
+                      <Image
+                        src={`/api/documents/${photo.attachmentId}`}
+                        alt={photo.fileName}
+                        width={240}
+                        height={160}
+                        unoptimized
+                        className="h-24 w-full rounded-lg border border-line object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-24 items-center justify-center rounded-lg border border-line bg-navy-50 px-2 text-center text-[10px] text-navy-700">
+                        {photo.fileName}
+                      </span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-muted">Aucune photo ou pièce jointe.</p>
+            )}
+            <form action={uploadChecklistPhotoAction} className="mt-2 space-y-2">
+              <input type="hidden" name="responseId" value={item.response.id} />
+              <input
+                name="photo"
+                type="file"
+                required
+                accept="image/jpeg,image/png,image/webp,application/pdf,text/plain"
+                capture="environment"
+                className="block w-full rounded-lg border border-line bg-white px-2 py-1.5 text-[11px]"
+              />
+              <Button type="submit" size="sm" variant="secondary">Ajouter la photo ou le document</Button>
+            </form>
+          </div>
+        </div>
+
+        {item.requiresSignature ? (
+          <div className="mt-3 rounded-lg border border-warning-200 bg-warning-50/60 p-3">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-warning-900">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              Signature requise
+            </p>
+            {item.signature ? (
+              <p className="mt-1 text-xs text-success-700">
+                Signé par {item.signature.signerName} le {formatDateTime(item.signature.signedAt)}.
+              </p>
+            ) : (
+              <form action={signChecklistItemAction} className="mt-2 space-y-1.5">
+                <input type="hidden" name="itemId" value={item.id} />
+                <input
+                  name="comment"
+                  placeholder="Commentaire de signature (optionnel)"
+                  className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs"
+                />
+                <Button type="submit" size="sm" variant="secondary">
+                  Signer ce contrôle
+                </Button>
+              </form>
+            )}
+          </div>
+        ) : null}
+      </>
+    ) : (
+      <p className="mt-2 text-[10px] leading-4 text-muted">
+        Enregistrez le résultat pour saisir les mesures, photos et signatures.
+      </p>
+    )}
+  </>
+) : null}
+
+{!editable && !item.response?.result ? (
                         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
                           <CircleDot className="size-3.5" aria-hidden="true" />
                           Non renseigné.
@@ -421,7 +457,8 @@ export default async function WorkOrderExecutionPage({
                 })}
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -437,7 +474,8 @@ export default async function WorkOrderExecutionPage({
             </div>
             <form action={completeWorkOrderAction}>
               <input type="hidden" name="workOrderId" value={workspace.workOrder.id} />
-              <Button type="submit" variant={mandatoryMissing > 0 ? "secondary" : "primary"}>                <CheckCircle2 className="size-4" aria-hidden="true" />
+              <Button type="submit" variant={mandatoryMissing > 0 ? "secondary" : "primary"}>
+                <CheckCircle2 className="size-4" aria-hidden="true" />
                 Terminer et envoyer en validation
               </Button>
             </form>

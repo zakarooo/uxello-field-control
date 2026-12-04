@@ -1,6 +1,7 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -14,8 +15,9 @@ import {
   measurementThresholds,
   measurements,
   memberships,
+  procedureRequests,
+  signatures,
   sites,
-  stopPoints,
   workOrderAssignments,
   workOrderEquipment,
   workOrders,
@@ -31,6 +33,12 @@ import {
 import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
 import { writeAudit } from "@/server/audit";
+import { generateChecklistsForWorkOrder } from "@/server/services/procedures";
+import {
+  closureBlockerMessages,
+  getWorkOrderClosureBlockers,
+  recalculateChecklistApplicability,
+} from "@/server/services/execution";
 import { storeDocument } from "@/server/storage/local";
 
 function fail(path: string, message: string): never {
@@ -251,7 +259,12 @@ export async function addWorkOrderAssignmentAction(formData: FormData): Promise<
 
   await audit(actor, "update", "work_order_assignment", workOrderId, { userId, roleOnJob });
   revalidatePath(`/work-orders/${workOrderId}`);
-  redirect(`/work-orders/${workOrderId}`);
+  const generation = await generateChecklistsForWorkOrder(actor, workOrderId);
+  const suffix =
+    generation.ok && generation.created > 0
+      ? `?generated=${generation.created}&skipped=${generation.skipped}&missing=${generation.missing.length}`
+      : "";
+  redirect(`/work-orders/${workOrderId}${suffix}`);
 }
 
 export async function removeWorkOrderAssignmentAction(formData: FormData): Promise<void> {
@@ -297,7 +310,11 @@ export async function addWorkOrderEquipmentAction(formData: FormData): Promise<v
   await db.insert(workOrderEquipment).values({ workOrderId, equipmentId }).onConflictDoNothing();
   await audit(actor, "update", "work_order_equipment", workOrderId, { equipmentId });
   revalidatePath(`/work-orders/${workOrderId}`);
-  redirect(`/work-orders/${workOrderId}`);
+  const generation = await generateChecklistsForWorkOrder(actor, workOrderId);
+  const suffix = generation.ok
+    ? `?generated=${generation.created}&skipped=${generation.skipped}&missing=${generation.missing.length}`
+    : "";
+  redirect(`/work-orders/${workOrderId}${suffix}`);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -311,6 +328,17 @@ export async function startWorkOrderAction(formData: FormData): Promise<void> {
   if (!workOrder || !canExecute(actor)) redirect("/forbidden");
   if (!["planned", "assigned"].includes(workOrder.status)) {
     fail(`/work-orders/${workOrderId}`, "Cette intervention ne peut pas être démarrée dans son état actuel.");
+  }
+
+  const generation = await generateChecklistsForWorkOrder(actor, workOrderId);
+  if (!generation.ok) fail(`/work-orders/${workOrderId}`, generation.error);
+  if (generation.missing.length > 0) {
+    fail(
+      `/work-orders/${workOrderId}`,
+      `Impossible de démarrer : procédure manquante pour ${generation.missing
+        .map((item) => `${item.internalRef} (${item.categoryName})`)
+        .join(", ")}.`,
+    );
   }
 
   await db
@@ -332,20 +360,6 @@ export async function completeWorkOrderAction(formData: FormData): Promise<void>
     fail(`/work-orders/${workOrderId}/execute`, "L'intervention doit être en cours pour être terminée.");
   }
 
-  const blocking = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(stopPoints)
-    .where(
-      and(
-        eq(stopPoints.workOrderId, workOrderId),
-        eq(stopPoints.blocking, true),
-        sql`${stopPoints.status} <> 'released'`,
-      ),
-    );
-  if ((blocking[0]?.count ?? 0) > 0) {
-    fail(`/work-orders/${workOrderId}/execute`, "Un point d'arrêt bloquant n'est pas levé.");
-  }
-
   const checklistCount = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(checklists)
@@ -354,23 +368,10 @@ export async function completeWorkOrderAction(formData: FormData): Promise<void>
     fail(`/work-orders/${workOrderId}/execute`, "Générez au moins une checklist avant de terminer l'intervention.");
   }
 
-  const missing = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(checklistItems)
-    .innerJoin(checklists, eq(checklistItems.checklistId, checklists.id))
-    .leftJoin(checklistResponses, eq(checklistResponses.checklistItemId, checklistItems.id))
-    .where(
-      and(
-        eq(checklists.workOrderId, workOrderId),
-        eq(checklistItems.isMandatory, true),
-        isNull(checklistResponses.result),
-      ),
-    );
-  if ((missing[0]?.count ?? 0) > 0) {
-    fail(
-      `/work-orders/${workOrderId}/execute`,
-      `${missing[0].count} contrôle(s) obligatoire(s) ne sont pas renseignés.`,
-    );
+  const blockers = await getWorkOrderClosureBlockers(actor.organizationId, workOrderId);
+  const blockerMessages = closureBlockerMessages(blockers);
+  if (blockerMessages.length > 0) {
+    fail(`/work-orders/${workOrderId}/execute`, blockerMessages.join(" · "));
   }
 
   await db
@@ -455,6 +456,8 @@ export async function respondChecklistItemAction(formData: FormData): Promise<vo
       },
     });
 
+  await recalculateChecklistApplicability(context.checklistId);
+
   await audit(actor, "update", "checklist_response", itemId, {
     workOrderId: context.workOrderId,
     result: parsed.data.result,
@@ -536,16 +539,17 @@ export async function uploadChecklistPhotoAction(formData: FormData): Promise<vo
   }
 
   const file = formData.get("photo");
-  if (!(file instanceof File)) fail(path, "Aucune photo fournie.");
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    fail(path, "La photo doit être au format JPEG, PNG ou WebP.");
+  if (!(file instanceof File)) fail(path, "Aucune photo ou pièce jointe fournie.");
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain"];
+  if (!allowedTypes.includes(file.type)) {
+    fail(path, "Format accepté : JPEG, PNG, WebP, PDF ou texte.");
   }
 
   let stored;
   try {
     stored = await storeDocument(file, actor.organizationId);
   } catch (error) {
-    fail(path, error instanceof Error ? error.message : "Photo invalide.");
+    fail(path, error instanceof Error ? error.message : "Photo ou document invalide.");
   }
 
   const [attachment] = await db
@@ -553,7 +557,7 @@ export async function uploadChecklistPhotoAction(formData: FormData): Promise<vo
     .values({
       organizationId: actor.organizationId,
       uploadedBy: actor.userId,
-      kind: "photo",
+      kind: stored.mimeType.startsWith("image/") ? "photo" : "document",
       fileName: stored.fileName,
       storageKey: stored.storageKey,
       mimeType: stored.mimeType,
@@ -567,10 +571,206 @@ export async function uploadChecklistPhotoAction(formData: FormData): Promise<vo
     attachmentId: attachment.id,
   });
 
-  await audit(actor, "create", "checklist_response_photo", responseId, {
+  await audit(actor, "create", "checklist_response_attachment", responseId, {
     workOrderId: context.workOrderId,
     fileName: stored.fileName,
   });
   revalidatePath(path);
   redirect(`${path}#item-${context.itemId}`);
+}
+
+export async function signChecklistItemAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const itemId = String(formData.get("itemId") ?? "");
+  const comment = String(formData.get("comment") ?? "").trim().slice(0, 1000);
+  const context = await loadItemContext(actor, itemId);
+  if (!context || !canExecute(actor)) redirect("/forbidden");
+  const path = `/work-orders/${context.workOrderId}/execute`;
+  if (context.workOrderStatus !== "in_progress") {
+    fail(path, "L'intervention doit être en cours pour signer un contrôle.");
+  }
+
+  const response = await db
+    .select({ id: checklistResponses.id, result: checklistResponses.result })
+    .from(checklistResponses)
+    .where(eq(checklistResponses.checklistItemId, itemId))
+    .limit(1);
+  if (!response[0]?.result) {
+    fail(path, "Enregistrez le résultat du contrôle avant de le signer.");
+  }
+
+  const existing = await db
+    .select({ id: signatures.id })
+    .from(signatures)
+    .where(
+      and(eq(signatures.documentType, "checklist_item"), eq(signatures.documentId, itemId)),
+    )
+    .limit(1);
+  if (existing[0]) {
+    fail(path, "Ce contrôle est déjà signé.");
+  }
+
+  const signedAt = new Date();
+  const evidenceHash = createHash("sha256")
+    .update(`${itemId}:${actor.userId}:${signedAt.toISOString()}:${comment}`)
+    .digest("hex");
+
+  await db.insert(signatures).values({
+    signerId: actor.userId,
+    signerName: actor.name,
+    signerRole: actor.roleCodes.join(", ") || "technician",
+    signedAt,
+    documentType: "checklist_item",
+    documentId: itemId,
+    decision: "approved",
+    comment: comment || "Signature simple de contrôle terrain.",
+    evidenceHash,
+  });
+
+  await audit(actor, "validate", "checklist_item_signature", itemId, {
+    workOrderId: context.workOrderId,
+    evidenceHash,
+  });
+  revalidatePath(path);
+  redirect(`${path}#item-${itemId}`);
+}
+
+export async function uploadMeasurementAttachmentAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const measurementId = String(formData.get("measurementId") ?? "");
+  const rows = await db
+    .select({
+      measurementId: measurements.id,
+      workOrderId: measurements.workOrderId,
+      siteId: workOrders.siteId,
+      checklistResponseId: measurements.checklistResponseId,
+      itemId: checklistItems.id,
+    })
+    .from(measurements)
+    .innerJoin(workOrders, eq(measurements.workOrderId, workOrders.id))
+    .leftJoin(checklistResponses, eq(measurements.checklistResponseId, checklistResponses.id))
+    .leftJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .where(
+      and(
+        eq(measurements.id, measurementId),
+        eq(measurements.organizationId, actor.organizationId),
+      ),
+    )
+    .limit(1);
+
+  const measurement = rows[0];
+  if (!measurement || !canExecute(actor)) redirect("/forbidden");
+  const scope = await getVisibleSiteIds(actor);
+  if (!scope.all && !scope.ids.includes(measurement.siteId)) redirect("/forbidden");
+  if (measurement.workOrderId && !measurement.itemId) {
+    fail(`/work-orders/${measurement.workOrderId}/execute`, "Contrôle d'origine introuvable.");
+  }
+
+  const path = `/work-orders/${measurement.workOrderId}/execute`;
+  const file = formData.get("document");
+  if (!(file instanceof File)) fail(path, "Aucun justificatif fourni.");
+
+  let stored;
+  try {
+    stored = await storeDocument(file, actor.organizationId);
+  } catch (error) {
+    fail(path, error instanceof Error ? error.message : "Justificatif invalide.");
+  }
+
+  const [attachment] = await db
+    .insert(attachments)
+    .values({
+      organizationId: actor.organizationId,
+      uploadedBy: actor.userId,
+      kind: stored.mimeType.startsWith("image/") ? "photo" : "document",
+      fileName: stored.fileName,
+      storageKey: stored.storageKey,
+      mimeType: stored.mimeType,
+      sizeBytes: stored.sizeBytes,
+      sha256: stored.sha256,
+    })
+    .returning({ id: attachments.id });
+
+  await db
+    .update(measurements)
+    .set({ attachmentId: attachment.id, updatedAt: new Date() })
+    .where(eq(measurements.id, measurementId));
+
+  await audit(actor, "create", "measurement_attachment", measurementId, {
+    workOrderId: measurement.workOrderId,
+    fileName: stored.fileName,
+  });
+  revalidatePath(path);
+  redirect(`${path}#item-${measurement.itemId}`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Demande de fiche de contrôle manquante                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function requestMissingProcedureAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const workOrderId = String(formData.get("workOrderId") ?? "");
+  const equipmentId = String(formData.get("equipmentId") ?? "");
+  const message = String(formData.get("message") ?? "").trim().slice(0, 1000);
+  const workOrder = await loadWorkOrder(actor, workOrderId);
+  if (!workOrder) redirect("/forbidden");
+  if (!canExecute(actor) && !can(actor, PERMISSIONS.WORK_ORDER_MANAGE)) {
+    redirect("/forbidden");
+  }
+
+  const path = `/work-orders/${workOrderId}`;
+  const equipmentRows = await db
+    .select({
+      equipmentId: workOrderEquipment.equipmentId,
+      categoryId: equipment.categoryId,
+    })
+    .from(workOrderEquipment)
+    .innerJoin(equipment, eq(workOrderEquipment.equipmentId, equipment.id))
+    .where(
+      and(
+        eq(workOrderEquipment.workOrderId, workOrderId),
+        eq(workOrderEquipment.equipmentId, equipmentId),
+      ),
+    )
+    .limit(1);
+  if (!equipmentRows[0]) fail(path, "Cet équipement n'est pas associé à l'intervention.");
+
+  const existingChecklist = await db
+    .select({ id: checklists.id })
+    .from(checklists)
+    .where(and(eq(checklists.workOrderId, workOrderId), eq(checklists.equipmentId, equipmentId)))
+    .limit(1);
+  if (existingChecklist[0]) {
+    fail(path, "Une checklist existe déjà pour cet équipement.");
+  }
+
+  await db
+    .insert(procedureRequests)
+    .values({
+      organizationId: actor.organizationId,
+      workOrderId,
+      equipmentId,
+      equipmentCategoryId: equipmentRows[0].categoryId,
+      requestedBy: actor.userId,
+      message: message || null,
+      status: "open",
+    })
+    .onConflictDoUpdate({
+      target: [procedureRequests.workOrderId, procedureRequests.equipmentId],
+      set: {
+        message: message || null,
+        status: "open",
+        requestedBy: actor.userId,
+        resolvedAt: null,
+        updatedAt: new Date(),
+      },
+    });
+
+  await audit(actor, "create", "procedure_request", equipmentId, {
+    workOrderId,
+    message: message || null,
+  });
+  revalidatePath(path);
+  redirect(`${path}?requested=1`);
 }

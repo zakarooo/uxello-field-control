@@ -1,6 +1,6 @@
-# Rapport de tests — Lots 0 à 4
+# Rapport de tests — Lots 0 à 4.5
 
-Date des vérifications : **4 décembre 2026**
+Date des vérifications : **4 décembre 2026**  
 Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port 55432), Chromium 159.
 
 ## Synthèse
@@ -8,14 +8,16 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 | Vérification | Commande | Résultat | Statut |
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
-| Lint | `npm run lint` | Aucune erreur ni avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 4 fichiers, 24 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 3 fichiers, 19 tests réussis | **CONFIRMÉ** |
-| Build production | `npm run build` | Compilation réussie, 37 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 13 tests réussis sur Chromium | **CONFIRMÉ** |
+| Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 5 fichiers, 29 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 4 fichiers, 29 tests réussis | **CONFIRMÉ** |
+| Build production | `npm run build` | Compilation réussie, 38 routes | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 16 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
-## Tests unitaires
+La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
+
+## Tests unitaires — 29 tests
 
 ### `tests/unit/permissions.test.ts` — 6 tests
 
@@ -37,15 +39,14 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 - Site invalide rejeté.
 - Troncature d'une recherche trop longue.
 
-### `tests/unit/validation.test.ts` — 5 tests
+### `tests/unit/validation.test.ts` — 7 tests
 
-- Normalisation du code client.
-- Rejet d'un code contenant des caractères interdits.
-- Validation d'un site.
-- Normalisation de la référence équipement et rejet d'une date invalide.
+- Normalisation du code client et rejet des caractères interdits.
+- Validation d'un site et d'une référence équipement.
 - Validation des métadonnées de document.
-- Normalisation d'une procédure et de ses étapes, y compris les cases à cocher.
+- Normalisation d'une procédure et de ses étapes.
 - Validation d'une anomalie, d'une autorisation et d'un point d'arrêt.
+- Validation des règles conditionnelles et des commentaires proposés.
 
 ### `tests/unit/measurements.test.ts` — 3 tests
 
@@ -53,88 +54,72 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 - Résultat dans ou hors plage avec un seuil validé.
 - Résultat indéterminé si le seuil est invalide.
 
-## Tests d'intégration — 19 tests
+### `tests/unit/checklist-rules.test.ts` — 5 tests
 
-Base TEST réinitialisée (schémas `public` et `drizzle` supprimés), migrations rejouées depuis zéro.
+- Contrôle toujours applicable.
+- Dépendance au résultat d'un contrôle précédent : `pending`, `skipped`, `applicable`.
+- Condition liée à l'état de l'équipement.
+- Commentaires contextualisés sans observation inventée.
+- Normalisation d'une règle invalide.
 
-### Périmètre des données
+## Tests d'intégration — 29 tests
 
-1. Un acteur `read_bu` ne voit que les sites de son entité.
-2. Un technicien voit les sites de ses interventions affectées.
-3. Un acteur `read_all` voit toutes les interventions.
-4. Un responsable client est limité à ses sites affectés.
-5. Une intervention non affectée au technicien est inaccessible en accès direct (`getWorkOrderDetail` → `null`).
+### `tests/integration/procedures.test.ts` — 3 tests
 
-### Contraintes et garde-fous
+- Génération depuis une procédure publiée puis idempotence.
+- Refus de modification des étapes d'une version publiée.
+- Signalement d'une génération sans procédure publiée applicable (aucune checklist créée, équipement listé comme manquant).
 
-6. `NON_TESTE` sans justification est rejeté par `checklist_responses_justification_check`.
-7. Une anomalie critique `validated` sans validateur et preuve est rejetée.
-8. Une version de procédure publiée est immuable ; l'archivage est autorisé ; une version archivée est immuable.
-9. `UPDATE` et `DELETE` sur `audit_logs` sont bloqués par le trigger append-only.
-10. Un point d'arrêt `released` sans preuve est rejeté.
-11. Un doublon de synchronisation `(user_id, client_operation_id)` est rejeté.
-12. Les migrations sont enregistrées et le rôle applicatif ne peut pas modifier l'audit (`permission denied`).
+### `tests/integration/intelligent-checklists.test.ts` — 10 tests
 
-### Stockage privé (`tests/integration/storage.test.ts`) — 4 tests
+- Une checklist distincte par équipement de même famille.
+- Une checklist par famille sur une intervention multi-familles (sprinkler + SSI + désenfumage).
+- Signalement des équipements sans procédure applicable.
+- Idempotence sur une intervention multi-équipements.
+- Contrôle conditionnel marqué non applicable selon l'état de l'équipement.
+- Blocage de clôture tant qu'un contrôle obligatoire n'a pas de résultat.
+- Blocage de clôture pour mesure, photo et signature obligatoires manquantes.
+- Absence de blocage pour un contrôle non applicable par règle.
+- Traçabilité d'une demande de fiche pour un équipement sans checklist.
+- Interdiction de deux anomalies liées à la même réponse de contrôle (index unique).
 
-13. Stockage et relecture d'un PDF valide avec empreinte SHA-256.
-14. Rejet d'un type MIME non autorisé.
-15. Rejet d'un contenu ne correspondant pas au type déclaré.
-16. Rejet d'un fichier supérieur à 10 Mo.
+### `tests/integration/guards.test.ts` — 12 tests
 
-### Référentiel et checklists (`tests/integration/procedures.test.ts`) — 3 tests
+- Périmètre des données par rôle et par site.
+- Isolation des documents privés.
+- Refus des actions hors périmètre.
+- Contrôles de permissions et de transitions d'état.
 
-17. Génération d'une checklist depuis une procédure publiée, puis nouvelle génération sans doublon (`created = 0`, `skipped = 1`).
-18. Impossibilité de modifier, supprimer ou ajouter une étape d'une version publiée.
-19. Refus de génération lorsqu'aucune version publiée applicable n'existe.
+### `tests/integration/storage.test.ts` — 4 tests
 
-## Tests E2E — 13 tests
+- Empreinte SHA-256 et stockage privé.
+- Refus des formats ou tailles invalides.
+- Lecture authentifiée.
+- Suppression et cohérence des métadonnées.
 
-1. **Administrateur** : connexion, dashboard, données de démonstration, administration, audit.
-2. **Technicien** : seules les interventions affectées sont visibles ; les interventions non affectées du même site ne le sont pas ; `/admin` renvoie 403.
-3. **Responsable client** : seul son site est visible dans Clients & sites.
-4. **Visiteur non connecté** : `/dashboard` redirige vers `/login`.
-5. **Mot de passe invalide** : message d'erreur affiché, aucune session ouverte.
-6. **Patrimoine administrateur** : fiche client, site, équipement, QR code, document privé et redirection `/e/[token]`.
-7. **Patrimoine technicien** : consultation autorisée, boutons de modification et upload absents, `/clients/new` renvoie 403.
-8. **Référentiel administrateur** : procédure publiée, version, étapes et génération de checklist.
-9. **Référentiel technicien** : lecture des procédures, absence des actions de gestion, `/procedures/categories` renvoie 403.
-10. **Exécution technicien** : saisie d'un contrôle conforme et d'une mesure sur une intervention affectée.
-11. **Hors périmètre** : une intervention non affectée renvoie 404 à l'exécution.
-12. **Qualité administrateur** : anomalie critique, autorisations et points d'arrêt consultables.
-13. **Qualité technicien** : le registre des autorisations renvoie 403.
+## Tests E2E — 16 tests
 
-## Vérifications manuelles
+- 5 tests d'authentification et de tableau de bord.
+- 2 tests de patrimoine et documents privés.
+- 2 tests d'exécution terrain.
+- 3 tests de fiches intelligentes :
+  - mobile 390 px avec commentaire proposé, photo et lien anomalie prérempli ;
+  - clôture refusée sans photo et signature obligatoires ;
+  - demande de fiche manquante tracée sans sélection arbitraire de procédure.
+- 2 tests de référentiel et génération de checklist.
+- 2 tests de qualité, autorisations et points d'arrêt.
 
-| Vérification | Preuve |
-|---|---|
-| Rôle applicatif sans droit d'écriture sur l'audit | `permission denied for table audit_logs` |
-| Rendu desktop | Capture 1440 px du dashboard, des interventions et de la fiche intervention |
-| Rendu mobile | Capture 390 px du dashboard technicien |
-| Scoping technicien après correction | 4 interventions affectées, aucune intervention non affectée |
-| Navigation filtrée par permissions | Entrées Administration absentes pour le technicien, page 403 en accès direct |
+## Points vérifiés manuellement
 
-Les captures sont générées localement dans `var/screenshots/`, dossier ignoré par Git.
+- Migration `0006_intelligent_checklists.sql` appliquée sur DEV et rejouée sur TEST.
+- Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
+- Aucun fichier de production ni donnée réelle modifiés.
+- Les données DEMO restent explicitement fictives.
+- Aucun push, merge ou déploiement effectué.
 
-## Sécurité des dépendances
+## Limites résiduelles
 
-`npm audit --omit=dev` signale **4 vulnérabilités modérées** dans l'outillage de développement :
-
-- `esbuild <= 0.24.2` via `@esbuild-kit/esm-loader` et `drizzle-kit`.
-- Le correctif automatique proposé rétrograde `drizzle-kit` vers une version incompatible.
-- Ces paquets ne sont pas utilisés par le runtime de production.
-- À suivre lors de la mise à jour de `drizzle-kit`.
-
-## Non vérifié / hors périmètre du lot 0
-
-- Accessibilité automatisée avec axe (non intégrée).
-- Navigateurs Firefox et WebKit (seul Chromium est testé).
-- Tests de charge et de performance.
-- Tests de sauvegarde/restauration.
-- Modules non développés : checklists, PDF, PWA, hors ligne, uploads.
-
-## Conclusion
-
-Le périmètre des lots 0 à 4 est **réellement exécuté et vérifié** : application démarrable, base migrée depuis zéro, authentification, RBAC, périmètre serveur, dashboard, navigation, fiches en lecture seule, CRUD du patrimoine, QR codes, documents privés, historique équipement, procédures versionnées, familles d'équipements, génération de checklists, exécution terrain, mesures et photos, anomalies, actions correctives, autorisations, points d'arrêt, audit append-only, tests unitaires, d'intégration et E2E.
-
-Cela ne signifie pas que l'application complète est terminée. Les lots 1 à 6 restent à développer.
+- La signature de contrôle est une signature simple tracée (nom, horodatage, empreinte), pas encore le module complet de signature électronique prévu au lot 5.
+- Les rapports PDF, la PWA et le mode hors ligne restent hors périmètre du lot 4.5.
+- Les seuils de mesure restent dépendants d'une configuration validée ; sans seuil, le résultat est indéterminé.
+- Les demandes de fiche sont tracées et consultables sur l'intervention, sans workflow de notification automatique.

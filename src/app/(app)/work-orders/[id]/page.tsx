@@ -42,6 +42,7 @@ import {
   addWorkOrderAssignmentAction,
   addWorkOrderEquipmentAction,
   removeWorkOrderAssignmentAction,
+  requestMissingProcedureAction,
 } from "@/server/actions/execution";
 import {
   createStopPointAction,
@@ -53,6 +54,7 @@ import {
 import { can, requireActor } from "@/server/auth/actor";
 import { getEquipmentOptionsForSite, getOrganizationUsers } from "@/server/services/catalog";
 import { getWorkOrderDetail } from "@/server/services/portfolio";
+import { getWorkOrderChecklistCoverage } from "@/server/services/procedures";
 import {
   getStopPointsForWorkOrder,
   getWorkOrderAuthorizations,
@@ -82,13 +84,18 @@ export default async function WorkOrderDetailPage({
   const generated = Array.isArray(query.generated) ? query.generated[0] : query.generated;
   const skipped = Array.isArray(query.skipped) ? query.skipped[0] : query.skipped;
   const completed = query.completed === "1";
+  const missingChecklists = Number(
+    Array.isArray(query.missing) ? query.missing[0] : query.missing ?? 0,
+  );
   const { workOrder, equipment, assignments, anomalies, validations, stopPoints, checklists } = detail;
   const canManageWorkOrder = can(actor, PERMISSIONS.WORK_ORDER_MANAGE);
   const canExecute =
     can(actor, PERMISSIONS.WORK_ORDER_EXECUTE) || canManageWorkOrder;
   const canApproveAuthorization = can(actor, PERMISSIONS.AUTHORIZATION_APPROVE);
   const canManageChecklists =
-    can(actor, PERMISSIONS.WORK_ORDER_MANAGE) || can(actor, PERMISSIONS.PROCEDURE_MANAGE);
+    can(actor, PERMISSIONS.WORK_ORDER_MANAGE) ||
+    can(actor, PERMISSIONS.PROCEDURE_MANAGE) ||
+    can(actor, PERMISSIONS.WORK_ORDER_EXECUTE);
   const [users, siteEquipment] = canManageWorkOrder
     ? await Promise.all([
         getOrganizationUsers(actor),
@@ -99,6 +106,8 @@ export default async function WorkOrderDetailPage({
     getWorkOrderAuthorizations(actor, workOrder.id),
     getStopPointsForWorkOrder(actor, workOrder.id),
   ]);
+  const checklistCoverage = await getWorkOrderChecklistCoverage(actor, workOrder.id);
+  const uncoveredEquipment = checklistCoverage.filter((row) => !row.hasChecklist);
   const blockingStopPoints = stopPoints.filter((point) => point.blocking && point.status !== "released");
   const openCriticalAnomalies = anomalies.filter(
     (anomaly) => anomaly.severity === "critical" && !["validated", "closed"].includes(anomaly.status),
@@ -152,6 +161,18 @@ export default async function WorkOrderDetailPage({
           </InlineNotice>
         ) : null}
         {error ? <InlineNotice tone="danger" title="Impossible de générer les checklists">{error}</InlineNotice> : null}
+        {missingChecklists > 0 ? (
+          <InlineNotice tone="warning" title={`${missingChecklists} équipement(s) sans procédure applicable`}>
+            Certains équipements n&apos;ont pas reçu de checklist. Vérifiez qu&apos;une procédure publiée
+            existe pour leur famille et le type d&apos;intervention.
+          </InlineNotice>
+        ) : null}
+        {query.requested === "1" ? (
+          <InlineNotice tone="success" title="Demande de fiche enregistrée">
+            La demande est tracée pour l&apos;équipement concerné. Aucune procédure n&apos;est
+            sélectionnée automatiquement à la place du référentiel validé.
+          </InlineNotice>
+        ) : null}
         {generated ? (
           <InlineNotice tone="success" title={`${generated} checklist(s) générée(s)`}>
             {skipped && Number(skipped) > 0
@@ -341,6 +362,50 @@ export default async function WorkOrderDetailPage({
                   })}
                 </ul>
               )}
+
+              {uncoveredEquipment.length > 0 ? (
+                <div className="mt-4 rounded-lg border border-warning-200 bg-warning-50/60 p-3">
+                  <p className="text-xs font-bold text-warning-900">
+                    Équipements sans fiche applicable ({uncoveredEquipment.length})
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {uncoveredEquipment.map((row) => (
+                      <li key={row.equipmentId} className="rounded-lg border border-warning-200 bg-white p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-semibold text-navy-950">{row.internalRef}</p>
+                            <p className="text-[10px] text-muted">{row.categoryName}</p>
+                          </div>
+                          {row.requestStatus ? (
+                            <Badge tone={row.requestStatus === "fulfilled" ? "success" : "warning"}>
+                              Demande {row.requestStatus === "open" ? "ouverte" : row.requestStatus}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        {canExecute ? (
+                          <form action={requestMissingProcedureAction} className="mt-2 flex flex-wrap gap-1.5">
+                            <input type="hidden" name="workOrderId" value={workOrder.id} />
+                            <input type="hidden" name="equipmentId" value={row.equipmentId} />
+                            <input
+                              name="message"
+                              defaultValue={row.requestMessage ?? ""}
+                              placeholder="Précision pour la fiche manquante (optionnel)"
+                              className="h-8 min-w-48 flex-1 rounded-lg border border-line bg-white px-2 text-[11px]"
+                            />
+                            <Button type="submit" size="sm" variant="secondary">
+                              {row.requestStatus ? "Relancer la demande" : "Demander la fiche"}
+                            </Button>
+                          </form>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[10px] leading-4 text-muted">
+                    Aucune procédure n&apos;est choisie arbitrairement : la fiche doit être publiée dans
+                    le référentiel par un rôle habilité.
+                  </p>
+                </div>
+              ) : null}
 
               {canManageChecklists ? (
                 <form action={generateChecklistsAction} className="mt-4 border-t border-line pt-3">

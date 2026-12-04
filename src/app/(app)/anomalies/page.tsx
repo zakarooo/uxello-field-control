@@ -70,6 +70,11 @@ export default async function AnomaliesPage({
             {can(actor, PERMISSIONS.ANOMALY_CREATE) || can(actor, PERMISSIONS.ANOMALY_MANAGE) ? (
               <LinkButton href="/anomalies/new">Nouvelle anomalie</LinkButton>
             ) : null}
+            {can(actor, PERMISSIONS.ANOMALY_MANAGE) ? (
+              <LinkButton href="/anomalies/rules" variant="secondary">
+                Matrice de gravité
+              </LinkButton>
+            ) : null}
           </>
         }
       />

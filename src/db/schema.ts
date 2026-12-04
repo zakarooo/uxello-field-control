@@ -66,6 +66,12 @@ export const checklistResultEnum = pgEnum("checklist_result", [
   "non_teste",
 ]);
 
+export const checklistApplicabilityEnum = pgEnum("checklist_applicability", [
+  "pending",
+  "applicable",
+  "skipped",
+]);
+
 export const anomalySeverityEnum = pgEnum("anomaly_severity", [
   "low",
   "medium",
@@ -644,6 +650,9 @@ export const procedureSteps = pgTable(
     measurementUnit: text("measurement_unit"),
     requiresPhoto: boolean("requires_photo").notNull().default(false),
     requiresSignature: boolean("requires_signature").notNull().default(false),
+    conditionRule: jsonb("condition_rule").$type<Record<string, unknown> | null>(),
+    conditionLabel: text("condition_label"),
+    commentTemplates: jsonb("comment_templates").$type<Record<string, string>>(),
     createdAt: timestamps.createdAt,
   },
   (t) => [
@@ -800,6 +809,13 @@ export const checklistItems = pgTable(
     measurementUnit: text("measurement_unit"),
     requiresPhoto: boolean("requires_photo").notNull().default(false),
     requiresSignature: boolean("requires_signature").notNull().default(false),
+    conditionRule: jsonb("condition_rule").$type<Record<string, unknown> | null>(),
+    conditionLabel: text("condition_label"),
+    applicabilityStatus: checklistApplicabilityEnum("applicability_status")
+      .notNull()
+      .default("applicable"),
+    skipReason: text("skip_reason"),
+    commentTemplates: jsonb("comment_templates").$type<Record<string, string>>(),
     snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamps.createdAt,
   },
@@ -923,6 +939,28 @@ export const measurements = pgTable(
 /* Qualité, autorisations et points d'arrêt                                   */
 /* -------------------------------------------------------------------------- */
 
+export const anomalySeverityRules = pgTable(
+  "anomaly_severity_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    equipmentCategoryId: uuid("equipment_category_id").references(() => equipmentCategories.id, {
+      onDelete: "cascade",
+    }),
+    label: text("label").notNull(),
+    severity: anomalySeverityEnum("severity").notNull().default("medium"),
+    priority: priorityEnum("priority").notNull().default("medium"),
+    isActive: boolean("is_active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    index("anomaly_severity_rules_org_idx").on(t.organizationId),
+    index("anomaly_severity_rules_category_idx").on(t.equipmentCategoryId),
+  ],
+);
+
 export const anomalies = pgTable(
   "anomalies",
   {
@@ -956,6 +994,7 @@ export const anomalies = pgTable(
   },
   (t) => [
     uniqueIndex("anomalies_org_reference_unique").on(t.organizationId, t.reference),
+    uniqueIndex("anomalies_checklist_response_unique").on(t.checklistResponseId),
     index("anomalies_org_status_idx").on(t.organizationId, t.status),
     index("anomalies_equipment_idx").on(t.equipmentId),
     index("anomalies_work_order_idx").on(t.workOrderId),
@@ -986,6 +1025,45 @@ export const correctiveActions = pgTable(
   (t) => [
     index("corrective_actions_anomaly_idx").on(t.anomalyId),
     index("corrective_actions_status_due_idx").on(t.status, t.dueDate),
+  ],
+);
+
+export const anomalyAttachments = pgTable(
+  "anomaly_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    anomalyId: uuid("anomaly_id")
+      .notNull()
+      .references(() => anomalies.id, { onDelete: "cascade" }),
+    attachmentId: uuid("attachment_id")
+      .notNull()
+      .references(() => attachments.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("anomaly_attachments_unique").on(t.anomalyId, t.attachmentId),
+    index("anomaly_attachments_anomaly_idx").on(t.anomalyId),
+  ],
+);
+
+export const correctiveActionAttachments = pgTable(
+  "corrective_action_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    correctiveActionId: uuid("corrective_action_id")
+      .notNull()
+      .references(() => correctiveActions.id, { onDelete: "cascade" }),
+    attachmentId: uuid("attachment_id")
+      .notNull()
+      .references(() => attachments.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("corrective_action_attachments_unique").on(
+      t.correctiveActionId,
+      t.attachmentId,
+    ),
+    index("corrective_action_attachments_action_idx").on(t.correctiveActionId),
   ],
 );
 
@@ -1216,6 +1294,49 @@ export const syncOperations = pgTable(
   (t) => [
     uniqueIndex("sync_operations_user_client_unique").on(t.userId, t.clientOperationId),
     index("sync_operations_user_idx").on(t.userId),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Demandes de fiche de contrôle manquante                                    */
+/* -------------------------------------------------------------------------- */
+
+export const procedureRequestStatusEnum = pgEnum("procedure_request_status", [
+  "open",
+  "acknowledged",
+  "fulfilled",
+  "cancelled",
+]);
+
+export const procedureRequests = pgTable(
+  "procedure_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    workOrderId: uuid("work_order_id")
+      .notNull()
+      .references(() => workOrders.id, { onDelete: "cascade" }),
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    equipmentCategoryId: uuid("equipment_category_id").references(
+      () => equipmentCategories.id,
+      { onDelete: "set null" },
+    ),
+    requestedBy: text("requested_by").references(() => users.id, { onDelete: "set null" }),
+    message: text("message"),
+    status: procedureRequestStatusEnum("status").notNull().default("open"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("procedure_requests_work_order_equipment_unique").on(
+      t.workOrderId,
+      t.equipmentId,
+    ),
+    index("procedure_requests_org_status_idx").on(t.organizationId, t.status),
   ],
 );
 

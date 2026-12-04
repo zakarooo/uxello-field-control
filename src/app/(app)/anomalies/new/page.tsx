@@ -44,6 +44,13 @@ export default async function NewAnomalyPage({
   const equipmentId = first("equipment");
   const responseId = first("response");
   const suggestedTitle = first("title");
+  const suggestedDescription = first("description");
+  const severityParam = first("severity");
+  const priorityParam = first("priority");
+  const suggestedSeverity =
+    severityParam && severityParam in SEVERITY_LABELS ? severityParam : "medium";
+  const suggestedPriority =
+    priorityParam && priorityParam in PRIORITY_LABELS ? priorityParam : "medium";
   const error = first("error");
 
   const [workOrders, users] = await Promise.all([
@@ -114,14 +121,14 @@ export default async function NewAnomalyPage({
                     label="Gravité *"
                     name="severity"
                     required
-                    defaultValue="medium"
+                    defaultValue={suggestedSeverity}
                     options={Object.entries(SEVERITY_LABELS).map(([value, label]) => ({ value, label }))}
                   />
                   <SelectField
                     label="Priorité *"
                     name="priority"
                     required
-                    defaultValue="medium"
+                    defaultValue={suggestedPriority}
                     options={Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))}
                   />
                   <SelectField
@@ -136,7 +143,13 @@ export default async function NewAnomalyPage({
                   <TextField label="Échéance" name="dueDate" type="date" />
                 </div>
                 <div className="mt-3">
-                  <TextAreaField label="Description" name="description" rows={4} placeholder="Constat, localisation, conséquence…" />
+                  <TextAreaField
+                    label="Description"
+                    name="description"
+                    rows={4}
+                    defaultValue={suggestedDescription ?? ""}
+                    placeholder="Constat, localisation, conséquence…"
+                  />
                 </div>
                 <FormActions cancelHref={workOrderId ? `/work-orders/${workOrderId}` : "/anomalies"} submitLabel="Déclarer l'anomalie" />
               </form>

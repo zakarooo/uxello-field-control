@@ -66,6 +66,8 @@ export const CHECKLIST_RESULT_LABELS: Record<string, string> = {
   non_teste: "Non testé",
 };
 
+export type ChecklistResult = "conforme" | "non_conforme" | "non_applicable" | "non_teste";
+
 export const MEASUREMENT_RESULT_LABELS: Record<string, string> = {
   within_range: "Dans la plage",
   outside_range: "Hors plage",

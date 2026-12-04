@@ -1,16 +1,26 @@
-# Limites connues — Lots 0 à 4
+# Limites connues — Lots 0 à 4.5
 
 ## Périmètre fonctionnel
 
-Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos. Le lot 4 ajoute les anomalies, actions correctives, autorisations et points d'arrêt.
+Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos. Le lot 4 ajoute les anomalies, actions correctives, autorisations et points d'arrêt. Le lot 4.5 ajoute la génération intelligente par équipement, les règles conditionnelles, les commentaires proposés, les anomalies préremplies, les pièces jointes et le blocage de clôture.
 
 Encore non développé :
 
-- Signatures et validations finales en écriture.
+- Signatures et validations finales en écriture complète.
 - Génération et archivage PDF.
 - PWA, mode hors ligne, synchronisation et résolution de conflits.
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
+
+## Limites du lot 4.5
+
+- La signature de contrôle est une signature simple tracée (nom, horodatage, empreinte SHA-256) ; le module complet de signature électronique reste au lot 5.
+- Les règles conditionnelles couvrent le résultat d'un contrôle précédent et l'état de l'équipement ; les combinaisons booléennes complexes ne sont pas encore configurables.
+- La matrice de gravité est indicative et doit être confirmée par le technicien ; elle ne remplace pas une analyse de risque métier.
+- Les demandes de fiche manquante sont tracées et visibles sur l'intervention, sans notification automatique ni workflow d'affectation.
+- Les pièces jointes sont stockées localement et ne sont pas encore analysées par un antivirus.
+- Les seuils de mesure restent dépendants d'une configuration validée ; sans seuil, le résultat est indéterminé.
+- Les rapports PDF, la PWA et le mode hors ligne restent hors périmètre.
 
 ## Limites du lot 4
 

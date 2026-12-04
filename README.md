@@ -62,7 +62,19 @@ Le lot 4 ajoute :
 - Un registre des autorisations et points d'arrêt.
 - La règle d'intégrité : une anomalie critique ne peut être clôturée sans résolution validée.
 
-Les modules PDF, PWA et hors ligne sont prévus dans les lots suivants.
+Le lot 4.5 ajoute :
+
+- La génération automatique d'une checklist par équipement, y compris sur une intervention multi-familles.
+- La résolution de la procédure publiée applicable et le signalement des équipements sans fiche.
+- La demande tracée d'une fiche manquante, sans sélection arbitraire de procédure.
+- Les règles conditionnelles et les contrôles non applicables avec motif conservé.
+- Les commentaires proposés par résultat, modifiables par le technicien.
+- Le préremplissage d'anomalie depuis un contrôle non conforme, avec anti-doublon et lien direct.
+- Les pièces jointes privées pour réponses, mesures, anomalies et actions correctives.
+- Le blocage serveur de clôture pour contrôle, mesure, photo, signature, point d'arrêt ou anomalie critique.
+- Une expérience mobile terrain testée à 390 px.
+
+Les modules PDF, PWA, hors ligne et la signature électronique complète sont prévus dans les lots suivants.
 
 ## Démarrage rapide
 
@@ -132,6 +144,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Rapport de livraison lot 2](docs/LOT_2_REPORT.md)
 - [Rapport de livraison lot 3](docs/LOT_3_REPORT.md)
 - [Rapport de livraison lot 4](docs/LOT_4_REPORT.md)
+- [Rapport de livraison lot 4.5](docs/LOT_4_5_REPORT.md)
 
 ## Avertissements
 

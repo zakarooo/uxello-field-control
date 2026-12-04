@@ -7,6 +7,7 @@ import {
   equipment,
   equipmentCategories,
   procedureDocuments,
+  procedureRequests,
   procedureSteps,
   procedureVersions,
   procedures,
@@ -18,6 +19,12 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { can } from "@/server/auth/actor";
 import type { Actor } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
+import {
+  buildCommentTemplates,
+  conditionLabel,
+  evaluateCondition,
+  parseConditionRule,
+} from "@/lib/checklist-rules";
 
 export type ProcedureListItem = {
   id: string;
@@ -152,6 +159,9 @@ export type ProcedureVersionDetail = {
     measurementUnit: string | null;
     requiresPhoto: boolean;
     requiresSignature: boolean;
+    conditionRule: Record<string, unknown> | null;
+    conditionLabel: string | null;
+    commentTemplates: Record<string, string> | null;
   }>;
   documents: Array<{
     id: string;
@@ -217,6 +227,9 @@ export async function getProcedureVersionDetail(
         measurementUnit: procedureSteps.measurementUnit,
         requiresPhoto: procedureSteps.requiresPhoto,
         requiresSignature: procedureSteps.requiresSignature,
+        conditionRule: procedureSteps.conditionRule,
+        conditionLabel: procedureSteps.conditionLabel,
+        commentTemplates: procedureSteps.commentTemplates,
       })
       .from(procedureSteps)
       .where(eq(procedureSteps.procedureVersionId, versionId))
@@ -265,9 +278,96 @@ export async function getEquipmentCategories(actor: Actor): Promise<EquipmentCat
     .orderBy(equipmentCategories.family, equipmentCategories.name);
 }
 
+export type MissingProcedure = {
+  equipmentId: string;
+  internalRef: string;
+  categoryName: string;
+  reason: string;
+};
+
 export type ChecklistGenerationResult =
-  | { ok: true; created: number; skipped: number; versionLabel: string }
+  | {
+      ok: true;
+      created: number;
+      skipped: number;
+      missing: MissingProcedure[];
+      generated: Array<{ equipmentRef: string; versionLabel: string }>;
+    }
   | { ok: false; error: string };
+
+export type WorkOrderChecklistCoverage = {
+  equipmentId: string;
+  internalRef: string;
+  categoryName: string;
+  hasChecklist: boolean;
+  requestId: string | null;
+  requestStatus: string | null;
+  requestMessage: string | null;
+};
+
+export async function getWorkOrderChecklistCoverage(
+  actor: Actor,
+  workOrderId: string,
+): Promise<WorkOrderChecklistCoverage[]> {
+  const workOrderRows = await db
+    .select({ siteId: workOrders.siteId })
+    .from(workOrders)
+    .where(and(eq(workOrders.id, workOrderId), eq(workOrders.organizationId, actor.organizationId)))
+    .limit(1);
+  if (!workOrderRows[0]) return [];
+
+  const scope = await getVisibleSiteIds(actor);
+  if (!scope.all && !scope.ids.includes(workOrderRows[0].siteId)) return [];
+
+  const rows = await db
+    .select({
+      equipmentId: equipment.id,
+      internalRef: equipment.internalRef,
+      categoryName: equipmentCategories.name,
+      checklistId: checklists.id,
+      requestId: procedureRequests.id,
+      requestStatus: procedureRequests.status,
+      requestMessage: procedureRequests.message,
+    })
+    .from(workOrderEquipment)
+    .innerJoin(equipment, eq(workOrderEquipment.equipmentId, equipment.id))
+    .innerJoin(equipmentCategories, eq(equipment.categoryId, equipmentCategories.id))
+    .leftJoin(
+      checklists,
+      and(
+        eq(checklists.workOrderId, workOrderId),
+        eq(checklists.equipmentId, equipment.id),
+      ),
+    )
+    .leftJoin(
+      procedureRequests,
+      and(
+        eq(procedureRequests.workOrderId, workOrderId),
+        eq(procedureRequests.equipmentId, equipment.id),
+      ),
+    )
+    .where(eq(workOrderEquipment.workOrderId, workOrderId))
+    .orderBy(equipment.internalRef);
+
+  return rows.map((row) => ({
+    equipmentId: row.equipmentId,
+    internalRef: row.internalRef,
+    categoryName: row.categoryName,
+    hasChecklist: Boolean(row.checklistId),
+    requestId: row.requestId,
+    requestStatus: row.requestStatus,
+    requestMessage: row.requestMessage,
+  }));
+}
+
+type PublishedVersion = {
+  id: string;
+  versionNumber: number;
+  procedureReference: string;
+  procedureTitle: string;
+  equipmentCategoryId: string | null;
+  publishedAt: Date | null;
+};
 
 export async function generateChecklistsForWorkOrder(
   actor: Actor,
@@ -275,7 +375,8 @@ export async function generateChecklistsForWorkOrder(
 ): Promise<ChecklistGenerationResult> {
   if (
     !can(actor, PERMISSIONS.WORK_ORDER_MANAGE) &&
-    !can(actor, PERMISSIONS.PROCEDURE_MANAGE)
+    !can(actor, PERMISSIONS.PROCEDURE_MANAGE) &&
+    !can(actor, PERMISSIONS.WORK_ORDER_EXECUTE)
   ) {
     return { ok: false, error: "Vous n'êtes pas autorisé à générer des checklists." };
   }
@@ -305,21 +406,56 @@ export async function generateChecklistsForWorkOrder(
       id: equipment.id,
       internalRef: equipment.internalRef,
       categoryId: equipment.categoryId,
+      categoryName: equipmentCategories.name,
+      status: equipment.status,
     })
     .from(workOrderEquipment)
     .innerJoin(equipment, eq(workOrderEquipment.equipmentId, equipment.id))
-    .where(eq(workOrderEquipment.workOrderId, workOrderId));
+    .innerJoin(equipmentCategories, eq(equipment.categoryId, equipmentCategories.id))
+    .where(eq(workOrderEquipment.workOrderId, workOrderId))
+    .orderBy(equipment.internalRef);
 
-  let version:
-    | {
-        id: string;
-        versionNumber: number;
-        procedureReference: string;
-        procedureTitle: string;
-        equipmentCategoryId: string | null;
-      }
-    | undefined;
+  if (equipmentRows.length === 0) {
+    return {
+      ok: false,
+      error: "Aucun équipement n'est associé à cette intervention. Ajoutez au moins un équipement.",
+    };
+  }
 
+  const publishedRows = await db
+    .select({
+      id: procedureVersions.id,
+      versionNumber: procedureVersions.versionNumber,
+      procedureReference: procedures.reference,
+      procedureTitle: procedures.title,
+      equipmentCategoryId: procedures.equipmentCategoryId,
+      publishedAt: procedureVersions.publishedAt,
+    })
+    .from(procedureVersions)
+    .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
+    .where(
+      and(
+        eq(procedures.organizationId, actor.organizationId),
+        eq(procedures.interventionType, workOrder.type),
+        eq(procedureVersions.status, "published"),
+      ),
+    );
+
+  const latestByCategory = new Map<string, PublishedVersion>();
+  for (const row of publishedRows as PublishedVersion[]) {
+    if (!row.equipmentCategoryId) continue;
+    const current = latestByCategory.get(row.equipmentCategoryId);
+    if (
+      !current ||
+      (row.publishedAt?.getTime() ?? 0) > (current.publishedAt?.getTime() ?? 0) ||
+      ((row.publishedAt?.getTime() ?? 0) === (current.publishedAt?.getTime() ?? 0) &&
+        row.versionNumber > current.versionNumber)
+    ) {
+      latestByCategory.set(row.equipmentCategoryId, row);
+    }
+  }
+
+  let explicitVersion: PublishedVersion | undefined;
   if (workOrder.procedureVersionId) {
     const rows = await db
       .select({
@@ -328,6 +464,7 @@ export async function generateChecklistsForWorkOrder(
         procedureReference: procedures.reference,
         procedureTitle: procedures.title,
         equipmentCategoryId: procedures.equipmentCategoryId,
+        publishedAt: procedureVersions.publishedAt,
         status: procedureVersions.status,
       })
       .from(procedureVersions)
@@ -339,99 +476,102 @@ export async function generateChecklistsForWorkOrder(
         ),
       )
       .limit(1);
-    if (rows[0]?.status === "published") version = rows[0];
-  } else {
-    const categoryIds = [...new Set(equipmentRows.map((row) => row.categoryId))];
-    const conditions = [
-      eq(procedures.organizationId, actor.organizationId),
-      eq(procedures.interventionType, workOrder.type),
-      eq(procedureVersions.status, "published"),
-    ];
-    if (categoryIds.length > 0) {
-      conditions.push(inArray(procedures.equipmentCategoryId, categoryIds));
+    if (rows[0]?.status === "published") explicitVersion = rows[0];
+  }
+
+  const missing: MissingProcedure[] = [];
+  const selected: Array<{
+    equipment: (typeof equipmentRows)[number];
+    version: PublishedVersion;
+  }> = [];
+
+  for (const equipmentRow of equipmentRows) {
+    const explicitMatches =
+      explicitVersion &&
+      (explicitVersion.equipmentCategoryId === null ||
+        explicitVersion.equipmentCategoryId === equipmentRow.categoryId);
+
+    const version = explicitMatches
+      ? explicitVersion
+      : latestByCategory.get(equipmentRow.categoryId);
+
+    if (!version) {
+      missing.push({
+        equipmentId: equipmentRow.id,
+        internalRef: equipmentRow.internalRef,
+        categoryName: equipmentRow.categoryName,
+        reason: "Aucune procédure publiée pour cette famille et ce type d'intervention.",
+      });
+      continue;
     }
 
-    const rows = await db
-      .select({
-        id: procedureVersions.id,
-        versionNumber: procedureVersions.versionNumber,
-        procedureReference: procedures.reference,
-        procedureTitle: procedures.title,
-        equipmentCategoryId: procedures.equipmentCategoryId,
-      })
-      .from(procedureVersions)
-      .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
-      .where(and(...conditions))
-      .orderBy(desc(procedureVersions.publishedAt), desc(procedureVersions.versionNumber))
-      .limit(1);
-    version = rows[0];
+    selected.push({ equipment: equipmentRow, version });
   }
 
-  if (!version) {
-    return {
-      ok: false,
-      error: "Aucune procédure publiée applicable à cette intervention et à ses équipements.",
-    };
+  const versionIds = [...new Set(selected.map((item) => item.version.id))];
+  const stepRows = versionIds.length
+    ? await db
+        .select({
+          id: procedureSteps.id,
+          procedureVersionId: procedureSteps.procedureVersionId,
+          position: procedureSteps.position,
+          title: procedureSteps.title,
+          description: procedureSteps.description,
+          criteria: procedureSteps.criteria,
+          controlType: procedureSteps.controlType,
+          isMandatory: procedureSteps.isMandatory,
+          requiresMeasurement: procedureSteps.requiresMeasurement,
+          measurementUnit: procedureSteps.measurementUnit,
+          requiresPhoto: procedureSteps.requiresPhoto,
+          requiresSignature: procedureSteps.requiresSignature,
+          conditionRule: procedureSteps.conditionRule,
+          conditionLabel: procedureSteps.conditionLabel,
+          commentTemplates: procedureSteps.commentTemplates,
+        })
+        .from(procedureSteps)
+        .where(inArray(procedureSteps.procedureVersionId, versionIds))
+        .orderBy(procedureSteps.procedureVersionId, procedureSteps.position)
+    : [];
+
+  const stepsByVersion = new Map<string, typeof stepRows>();
+  for (const step of stepRows) {
+    const list = stepsByVersion.get(step.procedureVersionId) ?? [];
+    list.push(step);
+    stepsByVersion.set(step.procedureVersionId, list);
   }
 
-  const steps = await db
+  const existingRows = await db
     .select({
-      id: procedureSteps.id,
-      position: procedureSteps.position,
-      title: procedureSteps.title,
-      description: procedureSteps.description,
-      criteria: procedureSteps.criteria,
-      controlType: procedureSteps.controlType,
-      isMandatory: procedureSteps.isMandatory,
-      requiresMeasurement: procedureSteps.requiresMeasurement,
-      measurementUnit: procedureSteps.measurementUnit,
-      requiresPhoto: procedureSteps.requiresPhoto,
-      requiresSignature: procedureSteps.requiresSignature,
+      procedureVersionId: checklists.procedureVersionId,
+      equipmentId: checklists.equipmentId,
     })
-    .from(procedureSteps)
-    .where(eq(procedureSteps.procedureVersionId, version.id))
-    .orderBy(procedureSteps.position);
-
-  if (steps.length === 0) {
-    return { ok: false, error: "La procédure publiée ne contient aucune étape." };
-  }
-
-  const targetEquipment =
-    version.equipmentCategoryId && equipmentRows.length > 0
-      ? equipmentRows.filter((row) => row.categoryId === version.equipmentCategoryId)
-      : equipmentRows;
-
-  if (version.equipmentCategoryId && equipmentRows.length > 0 && targetEquipment.length === 0) {
-    return {
-      ok: false,
-      error: "Aucun équipement de l'intervention ne correspond à la famille de la procédure.",
-    };
-  }
-
-  const targets: Array<{ id: string | null; internalRef: string | null }> =
-    targetEquipment.length > 0
-      ? targetEquipment.map((row) => ({ id: row.id, internalRef: row.internalRef }))
-      : [{ id: null, internalRef: null }];
-
-  const existing = await db
-    .select({ equipmentId: checklists.equipmentId })
     .from(checklists)
-    .where(
-      and(
-        eq(checklists.workOrderId, workOrderId),
-        eq(checklists.procedureVersionId, version.id),
-      ),
-    );
-  const existingEquipment = new Set(existing.map((row) => row.equipmentId ?? "none"));
+    .where(eq(checklists.workOrderId, workOrderId));
+
+  const existingKeys = new Set(
+    existingRows.map((row) => `${row.procedureVersionId}:${row.equipmentId ?? "none"}`),
+  );
 
   let created = 0;
   let skipped = 0;
+  const generated: Array<{ equipmentRef: string; versionLabel: string }> = [];
 
   await db.transaction(async (tx) => {
-    for (const target of targets) {
-      const key = target.id ?? "none";
-      if (existingEquipment.has(key)) {
+    for (const target of selected) {
+      const key = `${target.version.id}:${target.equipment.id}`;
+      if (existingKeys.has(key)) {
         skipped += 1;
+        continue;
+      }
+
+      const steps = stepsByVersion.get(target.version.id) ?? [];
+      if (steps.length === 0) {
+        missing.push({
+          equipmentId: target.equipment.id,
+          internalRef: target.equipment.internalRef,
+          categoryName: target.equipment.categoryName,
+          reason: "La procédure publiée ne contient aucune étape.",
+        });
         continue;
       }
 
@@ -439,43 +579,63 @@ export async function generateChecklistsForWorkOrder(
         .insert(checklists)
         .values({
           workOrderId,
-          equipmentId: target.id,
-          procedureVersionId: version.id,
+          equipmentId: target.equipment.id,
+          procedureVersionId: target.version.id,
           status: "draft",
         })
         .returning({ id: checklists.id });
 
       await tx.insert(checklistItems).values(
-        steps.map((step) => ({
-          checklistId: checklist.id,
-          procedureStepId: step.id,
-          position: step.position,
-          label: step.title,
-          isMandatory: step.isMandatory,
-          requiresMeasurement: step.requiresMeasurement,
-          measurementUnit: step.measurementUnit,
-          requiresPhoto: step.requiresPhoto,
-          requiresSignature: step.requiresSignature,
-          snapshot: {
-            description: step.description,
-            criteria: step.criteria,
-            controlType: step.controlType,
-            procedureReference: version.procedureReference,
-            procedureTitle: version.procedureTitle,
-            versionNumber: version.versionNumber,
-            equipmentRef: target.internalRef,
-            fictional: true,
-          },
-        })),
+        steps.map((step) => {
+          const rule = parseConditionRule(step.conditionRule);
+          const evaluation = evaluateCondition(rule, {
+            equipmentStatus: target.equipment.status,
+            previousResult: undefined,
+          });
+          const templates = buildCommentTemplates(
+            step.title,
+            target.equipment.internalRef,
+            step.commentTemplates,
+          );
+
+          return {
+            checklistId: checklist.id,
+            procedureStepId: step.id,
+            position: step.position,
+            label: step.title,
+            isMandatory: step.isMandatory,
+            requiresMeasurement: step.requiresMeasurement,
+            measurementUnit: step.measurementUnit,
+            requiresPhoto: step.requiresPhoto,
+            requiresSignature: step.requiresSignature,
+            conditionRule: rule as unknown as Record<string, unknown>,
+            conditionLabel: step.conditionLabel ?? conditionLabel(rule),
+            applicabilityStatus: evaluation.applicability,
+            skipReason: evaluation.reason ?? null,
+            commentTemplates: templates,
+            snapshot: {
+              description: step.description,
+              criteria: step.criteria,
+              controlType: step.controlType,
+              procedureReference: target.version.procedureReference,
+              procedureTitle: target.version.procedureTitle,
+              versionNumber: target.version.versionNumber,
+              equipmentRef: target.equipment.internalRef,
+              conditionRule: rule,
+              commentTemplates: templates,
+              fictional: true,
+            },
+          };
+        }),
       );
+
       created += 1;
+      generated.push({
+        equipmentRef: target.equipment.internalRef,
+        versionLabel: `${target.version.procedureReference} v${target.version.versionNumber}`,
+      });
     }
   });
 
-  return {
-    ok: true,
-    created,
-    skipped,
-    versionLabel: `${version.procedureReference} v${version.versionNumber}`,
-  };
+  return { ok: true, created, skipped, missing, generated };
 }

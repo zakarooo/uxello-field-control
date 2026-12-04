@@ -25,6 +25,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { FormError, SuccessNotice } from "@/components/form-fields";
+import { StepRulesFields } from "@/components/step-rules-fields";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatDate, formatDateTime } from "@/lib/labels";
 import {
@@ -206,6 +207,7 @@ export default async function ProcedureVersionPage({
                           {step.requiresMeasurement ? <Badge tone="purple">Mesure {step.measurementUnit ?? ""}</Badge> : null}
                           {step.requiresPhoto ? <Badge tone="neutral">Photo</Badge> : null}
                           {step.requiresSignature ? <Badge tone="neutral">Signature</Badge> : null}
+                          {step.conditionLabel ? <Badge tone="purple">{step.conditionLabel}</Badge> : null}
                         </div>
                       </div>
 
@@ -230,6 +232,11 @@ export default async function ProcedureVersionPage({
                               <label className="inline-flex items-center gap-1.5"><input type="checkbox" name="requiresPhoto" defaultChecked={step.requiresPhoto} /> Photo</label>
                               <label className="inline-flex items-center gap-1.5"><input type="checkbox" name="requiresSignature" defaultChecked={step.requiresSignature} /> Signature</label>
                             </div>
+                            <StepRulesFields
+                              conditionRule={step.conditionRule}
+                              conditionLabel={step.conditionLabel}
+                              commentTemplates={step.commentTemplates}
+                            />
                             <div className="flex flex-wrap gap-2">
                               <Button type="submit" size="sm">Enregistrer l&apos;étape</Button>
                             </div>
@@ -272,6 +279,7 @@ export default async function ProcedureVersionPage({
                       <label className="inline-flex items-center gap-1.5"><input type="checkbox" name="requiresPhoto" /> Photo</label>
                       <label className="inline-flex items-center gap-1.5"><input type="checkbox" name="requiresSignature" /> Signature</label>
                     </div>
+                    <StepRulesFields />
                     <Button type="submit" size="sm">Ajouter l&apos;étape</Button>
                   </form>
                 </details>

@@ -1,6 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  anomalies,
   attachments,
   checklistItems,
   checklistResponseAttachments,
@@ -13,11 +14,17 @@ import {
   procedures,
   sites,
   stopPoints,
+  signatures,
   users,
   workOrders,
 } from "@/db/schema";
 import type { Actor } from "@/server/auth/actor";
 import { getWorkOrderScopeCondition } from "@/server/auth/scope";
+import {
+  buildCommentTemplates,
+  evaluateCondition,
+  parseConditionRule,
+} from "@/lib/checklist-rules";
 
 export type ExecutionItem = {
   id: string;
@@ -28,7 +35,12 @@ export type ExecutionItem = {
   measurementUnit: string | null;
   requiresPhoto: boolean;
   requiresSignature: boolean;
+  conditionLabel: string | null;
+  applicabilityStatus: string;
+  skipReason: string | null;
+  commentTemplates: Record<string, string> | null;
   snapshot: Record<string, unknown>;
+  signature: { signerName: string; signedAt: Date; comment: string | null } | null;
   response: {
     id: string;
     result: string | null;
@@ -46,6 +58,8 @@ export type ExecutionItem = {
     result: string;
     measuredAt: Date;
     comment: string | null;
+    attachmentId: string | null;
+    attachmentName: string | null;
   }>;
   photos: Array<{
     id: string;
@@ -151,6 +165,10 @@ export async function getExecutionWorkspace(
           measurementUnit: checklistItems.measurementUnit,
           requiresPhoto: checklistItems.requiresPhoto,
           requiresSignature: checklistItems.requiresSignature,
+          conditionLabel: checklistItems.conditionLabel,
+          applicabilityStatus: checklistItems.applicabilityStatus,
+          skipReason: checklistItems.skipReason,
+          commentTemplates: checklistItems.commentTemplates,
           snapshot: checklistItems.snapshot,
           responseId: checklistResponses.id,
           result: checklistResponses.result,
@@ -169,8 +187,9 @@ export async function getExecutionWorkspace(
   const responseIds = itemRows
     .map((item) => item.responseId)
     .filter((id): id is string => Boolean(id));
+  const itemIds = itemRows.map((item) => item.id);
 
-  const [measurementRows, photoRows, stopPointRows] = await Promise.all([
+  const [measurementRows, photoRows, stopPointRows, signatureRows] = await Promise.all([
     db
       .select({
         id: measurements.id,
@@ -182,8 +201,11 @@ export async function getExecutionWorkspace(
         result: measurements.result,
         measuredAt: measurements.measuredAt,
         comment: measurements.comment,
+        attachmentId: attachments.id,
+        attachmentName: attachments.fileName,
       })
       .from(measurements)
+      .leftJoin(attachments, eq(measurements.attachmentId, attachments.id))
       .where(eq(measurements.workOrderId, workOrderId)),
     responseIds.length
       ? db
@@ -207,9 +229,26 @@ export async function getExecutionWorkspace(
       })
       .from(stopPoints)
       .where(eq(stopPoints.workOrderId, workOrderId)),
+    db
+      .select({
+        documentId: signatures.documentId,
+        signerName: signatures.signerName,
+        signedAt: signatures.signedAt,
+        comment: signatures.comment,
+      })
+      .from(signatures)
+      .where(
+        and(
+          eq(signatures.documentType, "checklist_item"),
+          inArray(signatures.documentId, itemIds),
+        ),
+      ),
   ]);
 
   const itemsByChecklist = new Map<string, ExecutionItem[]>();
+  const equipmentRefByChecklist = new Map(
+    checklistRows.map((checklist) => [checklist.id, checklist.equipmentRef ?? "équipement"]),
+  );
   for (const item of itemRows) {
     const measurementsForItem = measurementRows.filter(
       (measurement) => measurement.checklistResponseId === item.responseId,
@@ -217,6 +256,7 @@ export async function getExecutionWorkspace(
     const photosForItem = photoRows.filter(
       (photo) => photo.checklistResponseId === item.responseId,
     );
+    const signature = signatureRows.find((row) => row.documentId === item.id);
     const mapped: ExecutionItem = {
       id: item.id,
       position: item.position,
@@ -226,6 +266,15 @@ export async function getExecutionWorkspace(
       measurementUnit: item.measurementUnit,
       requiresPhoto: item.requiresPhoto,
       requiresSignature: item.requiresSignature,
+      conditionLabel: item.conditionLabel,
+      applicabilityStatus: item.applicabilityStatus,
+      skipReason: item.skipReason,
+      commentTemplates:
+        item.commentTemplates ??
+        buildCommentTemplates(
+          item.label,
+          equipmentRefByChecklist.get(item.checklistId) ?? "équipement",
+        ),
       snapshot: item.snapshot,
       response: item.responseId
         ? {
@@ -246,6 +295,8 @@ export async function getExecutionWorkspace(
         result: measurement.result,
         measuredAt: measurement.measuredAt,
         comment: measurement.comment,
+        attachmentId: measurement.attachmentId,
+        attachmentName: measurement.attachmentName,
       })),
       photos: photosForItem.map((photo) => ({
         id: photo.id,
@@ -253,6 +304,13 @@ export async function getExecutionWorkspace(
         fileName: photo.fileName,
         mimeType: photo.mimeType,
       })),
+      signature: signature
+        ? {
+            signerName: signature.signerName,
+            signedAt: signature.signedAt,
+            comment: signature.comment,
+          }
+        : null,
     };
     const list = itemsByChecklist.get(item.checklistId) ?? [];
     list.push(mapped);
@@ -273,5 +331,228 @@ export async function getExecutionWorkspace(
     workOrder,
     checklists: checklistsWithItems,
     stopPoints: stopPointRows,
+  };
+}
+
+/**
+ * Recalcule l'applicabilité des contrôles conditionnels d'une checklist.
+ * L'état de l'équipement et les résultats précédents servent de contexte.
+ * Un contrôle ignoré conserve la règle et la raison dans la checklist.
+ */
+export async function recalculateChecklistApplicability(checklistId: string): Promise<void> {
+  const checklistRows = await db
+    .select({ equipmentStatus: equipment.status })
+    .from(checklists)
+    .leftJoin(equipment, eq(checklists.equipmentId, equipment.id))
+    .where(eq(checklists.id, checklistId))
+    .limit(1);
+
+  if (!checklistRows[0]) return;
+
+  const itemRows = await db
+    .select({
+      id: checklistItems.id,
+      position: checklistItems.position,
+      conditionRule: checklistItems.conditionRule,
+      applicabilityStatus: checklistItems.applicabilityStatus,
+      skipReason: checklistItems.skipReason,
+    })
+    .from(checklistItems)
+    .where(eq(checklistItems.checklistId, checklistId))
+    .orderBy(checklistItems.position);
+
+  const responseRows = await db
+    .select({
+      position: checklistItems.position,
+      result: checklistResponses.result,
+    })
+    .from(checklistResponses)
+    .innerJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .where(eq(checklistItems.checklistId, checklistId));
+
+  const resultsByPosition = new Map(
+    responseRows.map((response) => [response.position, response.result]),
+  );
+
+  for (const item of itemRows) {
+    const rule = parseConditionRule(item.conditionRule);
+    const evaluation = evaluateCondition(rule, {
+      equipmentStatus: checklistRows[0].equipmentStatus ?? null,
+      previousResult:
+        rule.type === "previous_result"
+          ? resultsByPosition.get(rule.stepPosition)
+          : undefined,
+    });
+
+    if (
+      item.applicabilityStatus !== evaluation.applicability ||
+      (item.skipReason ?? null) !== (evaluation.reason ?? null)
+    ) {
+      await db
+        .update(checklistItems)
+        .set({
+          applicabilityStatus: evaluation.applicability,
+          skipReason: evaluation.reason ?? null,
+        })
+        .where(eq(checklistItems.id, item.id));
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Contrôles de clôture                                                       */
+/* -------------------------------------------------------------------------- */
+
+export type ClosureBlockers = {
+  blockingStopPoints: number;
+  missingResults: number;
+  missingMeasurements: number;
+  missingPhotos: number;
+  missingSignatures: number;
+  openCriticalAnomalies: number;
+};
+
+export function closureBlockerMessages(blockers: ClosureBlockers): string[] {
+  return [
+    blockers.blockingStopPoints > 0
+      ? `Un point d'arrêt bloquant n'est pas levé.`
+      : null,
+    blockers.missingResults > 0
+      ? `${blockers.missingResults} contrôle(s) obligatoire(s) non renseigné(s)`
+      : null,
+    blockers.missingMeasurements > 0
+      ? `${blockers.missingMeasurements} mesure(s) obligatoire(s) manquante(s)`
+      : null,
+    blockers.missingPhotos > 0
+      ? `${blockers.missingPhotos} photo(s) obligatoire(s) manquante(s)`
+      : null,
+    blockers.missingSignatures > 0
+      ? `${blockers.missingSignatures} signature(s) requise(s) manquante(s)`
+      : null,
+    blockers.openCriticalAnomalies > 0
+      ? "Une anomalie critique de cette intervention doit être validée ou clôturée avant la terminaison."
+      : null,
+  ].filter((message): message is string => Boolean(message));
+}
+
+export async function getWorkOrderClosureBlockers(
+  organizationId: string,
+  workOrderId: string,
+): Promise<ClosureBlockers> {
+  const blocking = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(stopPoints)
+    .where(
+      and(
+        eq(stopPoints.workOrderId, workOrderId),
+        eq(stopPoints.blocking, true),
+        sql`${stopPoints.status} <> 'released'`,
+      ),
+    );
+
+  const coverage = await db
+    .select({
+      id: checklistItems.id,
+      isMandatory: checklistItems.isMandatory,
+      requiresMeasurement: checklistItems.requiresMeasurement,
+      requiresPhoto: checklistItems.requiresPhoto,
+      requiresSignature: checklistItems.requiresSignature,
+      responseId: checklistResponses.id,
+      responseResult: checklistResponses.result,
+    })
+    .from(checklistItems)
+    .innerJoin(checklists, eq(checklistItems.checklistId, checklists.id))
+    .leftJoin(checklistResponses, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .where(
+      and(
+        eq(checklists.workOrderId, workOrderId),
+        ne(checklistItems.applicabilityStatus, "skipped"),
+      ),
+    );
+
+  const responseIds = coverage
+    .map((item) => item.responseId)
+    .filter((id): id is string => Boolean(id));
+
+  const [measurementRows, photoRows, signatureRows] = await Promise.all([
+    responseIds.length
+      ? db
+          .select({ checklistResponseId: measurements.checklistResponseId })
+          .from(measurements)
+          .where(
+            and(
+              eq(measurements.workOrderId, workOrderId),
+              inArray(measurements.checklistResponseId, responseIds),
+            ),
+          )
+      : [],
+    responseIds.length
+      ? db
+          .select({ checklistResponseId: checklistResponseAttachments.checklistResponseId })
+          .from(checklistResponseAttachments)
+          .innerJoin(attachments, eq(checklistResponseAttachments.attachmentId, attachments.id))
+          .where(
+            and(
+              inArray(checklistResponseAttachments.checklistResponseId, responseIds),
+              sql`${attachments.mimeType} LIKE 'image/%'`,
+            ),
+          )
+      : [],
+    db
+      .select({ documentId: signatures.documentId })
+      .from(signatures)
+      .where(
+        and(
+          eq(signatures.documentType, "checklist_item"),
+          inArray(
+            signatures.documentId,
+            coverage.map((item) => item.id),
+          ),
+        ),
+      ),
+  ]);
+
+  const measured = new Set(measurementRows.map((row) => row.checklistResponseId));
+  const photographed = new Set(photoRows.map((row) => row.checklistResponseId));
+  const signed = new Set(signatureRows.map((row) => row.documentId));
+
+  const criticalAnomalies = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(anomalies)
+    .where(
+      and(
+        eq(anomalies.organizationId, organizationId),
+        eq(anomalies.workOrderId, workOrderId),
+        eq(anomalies.severity, "critical"),
+        sql`${anomalies.status} NOT IN ('validated', 'closed')`,
+      ),
+    );
+
+  return {
+    blockingStopPoints: blocking[0]?.count ?? 0,
+    missingResults: coverage.filter(
+      (item) => item.isMandatory && item.responseResult === null,
+    ).length,
+    missingMeasurements: coverage.filter(
+      (item) =>
+        item.responseResult !== null &&
+        item.requiresMeasurement &&
+        item.responseId &&
+        !measured.has(item.responseId),
+    ).length,
+    missingPhotos: coverage.filter(
+      (item) =>
+        item.responseResult !== null &&
+        item.requiresPhoto &&
+        item.responseId &&
+        !photographed.has(item.responseId),
+    ).length,
+    missingSignatures: coverage.filter(
+      (item) =>
+        item.responseResult !== null &&
+        item.requiresSignature &&
+        !signed.has(item.id),
+    ).length,
+    openCriticalAnomalies: criticalAnomalies[0]?.count ?? 0,
   };
 }

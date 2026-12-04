@@ -61,18 +61,27 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 7. **Génération** : se connecter en administrateur, ouvrir l'intervention `WO-2026-0005`, générer les checklists.
 8. **Idempotence** : relancer la génération et constater qu'aucune checklist n'est dupliquée.
 
-## Scénario 6 — Exécution terrain (6 minutes)
+## Scénario 6 — Exécution terrain et fiche intelligente (8 minutes)
 
 1. **Connexion administrateur** : affecter un technicien et un équipement à une intervention si nécessaire.
 2. **Connexion technicien** : ouvrir `WO-2026-0013`.
-3. **Exécution** : ouvrir l'espace d'exécution.
-4. **Contrôles** : renseigner les quatre points, dont un non testé avec justification.
-5. **Mesure** : saisir une valeur, une unité et un instrument ; constater le résultat indéterminé sans seuil validé.
-6. **Photo** : ajouter une photo et vérifier son affichage.
-7. **Blocage** : tenter de terminer une intervention avec un contrôle obligatoire manquant ou un point d'arrêt ouvert.
-8. **Terminaison** : sur une intervention sans point d'arrêt bloquant, terminer et constater le passage en attente de validation.
+3. **Exécution** : ouvrir l'espace d'exécution ; constater une fiche distincte par équipement et la progression.
+4. **Contrôles** : sélectionner un résultat et constater le commentaire proposé, puis le modifier.
+5. **Mesure** : saisir une valeur, une unité et un instrument ; constater le résultat indéterminé sans seuil validé, puis joindre un justificatif.
+6. **Photo** : ajouter une photo (ou un document) et vérifier son affichage.
+7. **Anomalie préremplie** : sur un contrôle non conforme, ouvrir le lien « Déclarer une anomalie » et constater le titre, la description, la gravité et la priorité proposés.
+8. **Anti-doublon** : revenir sur le contrôle et constater que la déclaration renvoie vers l'anomalie déjà liée.
+9. **Blocage** : tenter de terminer avec un contrôle, une mesure, une photo ou une signature obligatoire manquante.
+10. **Terminaison** : sur une intervention complète, terminer et constater le passage en attente de validation.
 
-## Scénario 7 — Anomalie critique, autorisation et point d'arrêt (8 minutes)
+## Scénario 7 — Fiche manquante et matrice de gravité (4 minutes)
+
+1. **Fiche manquante** : ouvrir `WO-2026-0014`, constater l'équipement sans fiche applicable.
+2. **Demande tracée** : saisir une précision et cliquer sur « Demander la fiche » ; constater la confirmation et le statut de la demande.
+3. **Aucune sélection arbitraire** : vérifier qu'aucune procédure n'est choisie automatiquement.
+4. **Matrice** : en administrateur, ouvrir `/anomalies/rules` et créer une règle indicative par famille.
+
+## Scénario 8 — Anomalie critique, autorisation et point d'arrêt (8 minutes)
 
 1. **Connexion administrateur**.
 2. **Anomalies** : ouvrir `ANO-2026-001` « Défaut de supervision persistant ».

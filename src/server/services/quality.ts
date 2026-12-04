@@ -1,8 +1,14 @@
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   anomalies,
+  anomalyAttachments,
+  anomalySeverityRules,
+  attachments,
   authorizations,
+  checklistItems,
+  checklistResponses,
+  correctiveActionAttachments,
   correctiveActions,
   customers,
   equipment,
@@ -39,6 +45,10 @@ export type AnomalyDetail = {
     workOrderId: string | null;
     workOrderReference: string | null;
     workOrderTitle: string | null;
+    checklistResponseId: string | null;
+    controlItemId: string | null;
+    controlLabel: string | null;
+    controlResult: string | null;
     detectedByName: string | null;
     responsibleName: string | null;
   };
@@ -50,7 +60,9 @@ export type AnomalyDetail = {
     ownerName: string | null;
     completedAt: Date | null;
     verifiedAt: Date | null;
+    attachments: Array<{ id: string; attachmentId: string; fileName: string; mimeType: string }>;
   }>;
+  attachments: Array<{ id: string; attachmentId: string; fileName: string; mimeType: string }>;
 };
 
 export async function getAnomalyDetail(
@@ -81,6 +93,10 @@ export async function getAnomalyDetail(
       workOrderId: workOrders.id,
       workOrderReference: workOrders.reference,
       workOrderTitle: workOrders.title,
+      checklistResponseId: anomalies.checklistResponseId,
+      controlItemId: checklistItems.id,
+      controlLabel: checklistItems.label,
+      controlResult: checklistResponses.result,
       detectedByName: sql<string | null>`(select u.name from users u where u.id = ${anomalies.detectedBy})`,
       responsibleName: sql<string | null>`(select u.name from users u where u.id = ${anomalies.responsibleId})`,
     })
@@ -90,6 +106,8 @@ export async function getAnomalyDetail(
     .innerJoin(sites, eq(equipment.siteId, sites.id))
     .innerJoin(customers, eq(sites.customerId, customers.id))
     .leftJoin(workOrders, eq(anomalies.workOrderId, workOrders.id))
+    .leftJoin(checklistResponses, eq(anomalies.checklistResponseId, checklistResponses.id))
+    .leftJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
     .where(and(eq(anomalies.id, anomalyId), eq(anomalies.organizationId, actor.organizationId)))
     .limit(1);
 
@@ -112,7 +130,48 @@ export async function getAnomalyDetail(
     .where(eq(correctiveActions.anomalyId, anomalyId))
     .orderBy(desc(correctiveActions.createdAt));
 
-  return { anomaly, correctiveActions: actionRows };
+  const [attachmentRows, actionAttachmentRows] = await Promise.all([
+    db
+      .select({
+        id: anomalyAttachments.id,
+        attachmentId: attachments.id,
+        fileName: attachments.fileName,
+        mimeType: attachments.mimeType,
+      })
+      .from(anomalyAttachments)
+      .innerJoin(attachments, eq(anomalyAttachments.attachmentId, attachments.id))
+      .where(eq(anomalyAttachments.anomalyId, anomalyId))
+      .orderBy(desc(attachments.createdAt)),
+    actionRows.length
+      ? db
+          .select({
+            id: correctiveActionAttachments.id,
+            correctiveActionId: correctiveActionAttachments.correctiveActionId,
+            attachmentId: attachments.id,
+            fileName: attachments.fileName,
+            mimeType: attachments.mimeType,
+          })
+          .from(correctiveActionAttachments)
+          .innerJoin(attachments, eq(correctiveActionAttachments.attachmentId, attachments.id))
+          .where(
+            inArray(
+              correctiveActionAttachments.correctiveActionId,
+              actionRows.map((action) => action.id),
+            ),
+          )
+      : [],
+  ]);
+
+  return {
+    anomaly,
+    correctiveActions: actionRows.map((action) => ({
+      ...action,
+      attachments: actionAttachmentRows.filter(
+        (attachment) => attachment.correctiveActionId === action.id,
+      ),
+    })),
+    attachments: attachmentRows,
+  };
 }
 
 export type AuthorizationListRow = {
@@ -305,4 +364,61 @@ export async function getAnomalyCountsForWorkOrder(actor: Actor, workOrderId: st
       ),
     );
   return rows.length;
+}
+
+export async function getAnomalySuggestion(actor: Actor, equipmentId: string) {
+  const equipmentRow = await db
+    .select({ categoryId: equipment.categoryId })
+    .from(equipment)
+    .where(
+      and(eq(equipment.id, equipmentId), eq(equipment.organizationId, actor.organizationId)),
+    )
+    .limit(1);
+
+  if (!equipmentRow[0]) {
+    return { severity: "medium" as const, priority: "medium" as const, ruleLabel: null };
+  }
+
+  const rules = await db
+    .select({
+      id: anomalySeverityRules.id,
+      equipmentCategoryId: anomalySeverityRules.equipmentCategoryId,
+      label: anomalySeverityRules.label,
+      severity: anomalySeverityRules.severity,
+      priority: anomalySeverityRules.priority,
+    })
+    .from(anomalySeverityRules)
+    .where(
+      and(
+        eq(anomalySeverityRules.organizationId, actor.organizationId),
+        eq(anomalySeverityRules.isActive, true),
+      ),
+    );
+
+  const exact = rules.find((rule) => rule.equipmentCategoryId === equipmentRow[0].categoryId);
+  const global = rules.find((rule) => rule.equipmentCategoryId === null);
+  const rule = exact ?? global;
+
+  return {
+    severity: rule?.severity ?? ("medium" as const),
+    priority: rule?.priority ?? ("medium" as const),
+    ruleLabel: rule?.label ?? null,
+  };
+}
+
+export async function getAnomalySeverityRules(actor: Actor) {
+  return db
+    .select({
+      id: anomalySeverityRules.id,
+      label: anomalySeverityRules.label,
+      equipmentCategoryId: anomalySeverityRules.equipmentCategoryId,
+      categoryName: equipmentCategories.name,
+      severity: anomalySeverityRules.severity,
+      priority: anomalySeverityRules.priority,
+      isActive: anomalySeverityRules.isActive,
+    })
+    .from(anomalySeverityRules)
+    .leftJoin(equipmentCategories, eq(anomalySeverityRules.equipmentCategoryId, equipmentCategories.id))
+    .where(eq(anomalySeverityRules.organizationId, actor.organizationId))
+    .orderBy(desc(anomalySeverityRules.createdAt));
 }
