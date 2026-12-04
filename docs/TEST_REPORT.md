@@ -1,4 +1,4 @@
-# Rapport de tests — Lots 0 à 4.5
+# Rapport de tests — Lots 0 à 5
 
 Date des vérifications : **4 décembre 2026**  
 Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port 55432), Chromium 159.
@@ -9,15 +9,15 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 5 fichiers, 29 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 4 fichiers, 29 tests réussis | **CONFIRMÉ** |
-| Build production | `npm run build` | Compilation réussie, 38 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 16 tests réussis sur Chromium | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 6 fichiers, 34 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 5 fichiers, 33 tests réussis | **CONFIRMÉ** |
+| Build production | `npm run build` | Compilation réussie, 40 routes | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 19 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 29 tests
+## Tests unitaires — 34 tests
 
 ### `tests/unit/permissions.test.ts` — 6 tests
 
@@ -62,7 +62,15 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Commentaires contextualisés sans observation inventée.
 - Normalisation d'une règle invalide.
 
-## Tests d'intégration — 29 tests
+### `tests/unit/validation-workflow.test.ts` — 5 tests
+
+- Application du second niveau aux seules interventions critiques.
+- Calcul du prochain niveau et de l'approbation complète.
+- Interdiction de valider un niveau avant le précédent.
+- Refus d'un niveau déjà décidé ou non applicable.
+- Résumé des résultats sans compter les non testés comme conformes.
+
+## Tests d'intégration — 33 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -83,6 +91,13 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Traçabilité d'une demande de fiche pour un équipement sans checklist.
 - Interdiction de deux anomalies liées à la même réponse de contrôle (index unique).
 
+### `tests/integration/validation-report.test.ts` — 4 tests
+
+- Initialisation d'un seul niveau pour une intervention non critique.
+- Initialisation de deux niveaux ordonnés pour une intervention critique.
+- Génération d'un PDF archivé, empreinté SHA-256 et immuable (trigger PostgreSQL).
+- Refus de génération avant validation.
+
 ### `tests/integration/guards.test.ts` — 12 tests
 
 - Périmètre des données par rôle et par site.
@@ -97,7 +112,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Lecture authentifiée.
 - Suppression et cohérence des métadonnées.
 
-## Tests E2E — 16 tests
+## Tests E2E — 19 tests
 
 - 5 tests d'authentification et de tableau de bord.
 - 2 tests de patrimoine et documents privés.
@@ -108,18 +123,26 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - demande de fiche manquante tracée sans sélection arbitraire de procédure.
 - 2 tests de référentiel et génération de checklist.
 - 2 tests de qualité, autorisations et points d'arrêt.
+- 3 tests de validation, signature et rapport :
+  - approbation, signature simple, clôture et téléchargement d'un PDF réel ;
+  - rejet motivé avec retour en cours ;
+  - lisibilité mobile 390 px de la restitution.
 
 ## Points vérifiés manuellement
 
 - Migration `0006_intelligent_checklists.sql` appliquée sur DEV et rejouée sur TEST.
 - Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
+- Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
+- PDF généré côté serveur avec `pdf-lib`, en-tête `%PDF-` vérifié et SHA-256 comparé au fichier stocké.
+- Trigger d'immutabilité des versions de rapport archivées vérifié.
 - Aucun fichier de production ni donnée réelle modifiés.
 - Les données DEMO restent explicitement fictives.
 - Aucun push, merge ou déploiement effectué.
 
 ## Limites résiduelles
 
-- La signature de contrôle est une signature simple tracée (nom, horodatage, empreinte), pas encore le module complet de signature électronique prévu au lot 5.
-- Les rapports PDF, la PWA et le mode hors ligne restent hors périmètre du lot 4.5.
+- La signature est une signature simple tracée (nom, rôle, horodatage, empreinte SHA-256, IP/UA), non qualifiée au sens eIDAS.
+- L'archivage est local (`var/storage`) et ne constitue pas un archivage probant certifié.
+- La PWA et le mode hors ligne restent hors périmètre du lot 5.
 - Les seuils de mesure restent dépendants d'une configuration validée ; sans seuil, le résultat est indéterminé.
-- Les demandes de fiche sont tracées et consultables sur l'intervention, sans workflow de notification automatique.
+- Les demandes de fiche et les notifications automatiques ne sont pas encore reliées à un moteur de notification.

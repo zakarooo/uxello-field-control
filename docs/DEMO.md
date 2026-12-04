@@ -36,8 +36,8 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 
 1. **Connexion QSE** : `qse@demo.local`.
 2. **Procédures** : montrer les versions publiées et la mention « Exemple fictif – validation métier requise ».
-3. **Statistiques** : montrer la distinction entre avancement des interventions et conformité.
-4. **Rapports** : expliquer que le PDF sera livré au lot 5 et qu'aucun faux rapport n'est présenté.
+3. **Statistiques** : montrer la distinction entre avancement des interventions et conformité des contrôles.
+4. **Rapports** : ouvrir le registre des rapports générés et les versions archivées.
 
 ## Scénario 4 — Patrimoine et document (5 minutes)
 
@@ -91,6 +91,18 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 6. **Point d'arrêt** : ouvrir `WO-2026-0005`, constater le point d'arrêt bloquant, saisir une preuve de levée.
 7. **Contrôle** : vérifier que la clôture reste bloquée tant que le point d'arrêt n'est pas levé.
 8. **Périmètre** : vérifier que le technicien n'accède pas au registre des autorisations.
+
+## Scénario 9 — Validation, signature et rapport PDF (7 minutes)
+
+1. **Connexion QSE** : `qse@demo.local`.
+2. **Intervention à valider** : ouvrir `WO-2026-0002`, section « Validation et restitution ».
+3. **Approbation** : saisir un commentaire, cliquer sur « Approuver et signer » ; constater la signature simple et l'empreinte.
+4. **Clôture** : cliquer sur « Clôturer l'intervention ».
+5. **Rapport** : cliquer sur « Générer le rapport PDF » ; constater le numéro `RPT-…`, la version et l'empreinte SHA-256.
+6. **Téléchargement** : ouvrir le PDF et vérifier qu'il reprend les contrôles, mesures, anomalies et validations.
+7. **Registre** : ouvrir `/reports` et retrouver le rapport.
+8. **Rejet** : ouvrir `WO-2026-0011`, saisir un motif et rejeter ; constater le retour en cours.
+9. **Matrice** : ouvrir `/validations` et montrer les deux niveaux fictifs.
 
 ## Scénarios prévus aux lots suivants
 

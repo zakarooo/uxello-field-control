@@ -70,17 +70,47 @@ export async function storeDocument(file: File, organizationId: string): Promise
     throw new Error("Le contenu du fichier ne correspond pas au type déclaré.");
   }
 
-  const extension = extensionByMime[file.type] ?? "bin";
-  const storageKey = `${organizationId}/${randomUUID()}.${extension}`;
+  return storeBuffer({
+    buffer,
+    organizationId,
+    mimeType: file.type,
+    fileName: file.name,
+    extension: extensionByMime[file.type] ?? "bin",
+  });
+}
+
+export async function storeBuffer({
+  buffer,
+  organizationId,
+  mimeType,
+  fileName,
+  extension,
+}: {
+  buffer: Buffer;
+  organizationId: string;
+  mimeType: string;
+  fileName: string;
+  extension: string;
+}): Promise<StoredDocument> {
+  if (buffer.length === 0) throw new Error("Aucun contenu valide fourni.");
+  if (buffer.length > MAX_DOCUMENT_BYTES) {
+    throw new Error("Le fichier dépasse la limite de 10 Mo.");
+  }
+  if (!hasSignature(buffer, mimeType)) {
+    throw new Error("Le contenu du fichier ne correspond pas au type déclaré.");
+  }
+
+  const safeExtension = extension.replace(/[^a-z0-9]/gi, "").slice(0, 8) || "bin";
+  const storageKey = `${organizationId}/${randomUUID()}.${safeExtension}`;
   const target = path.join(storageRoot(), storageKey);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, buffer, { mode: 0o600 });
 
   return {
     storageKey,
-    fileName: sanitizeFileName(file.name),
-    mimeType: file.type,
-    sizeBytes: file.size,
+    fileName: sanitizeFileName(fileName),
+    mimeType,
+    sizeBytes: buffer.length,
     sha256: createHash("sha256").update(buffer).digest("hex"),
   };
 }

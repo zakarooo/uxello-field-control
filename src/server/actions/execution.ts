@@ -39,6 +39,7 @@ import {
   getWorkOrderClosureBlockers,
   recalculateChecklistApplicability,
 } from "@/server/services/execution";
+import { ensureValidationCycle } from "@/server/services/validation";
 import { storeDocument } from "@/server/storage/local";
 
 function fail(path: string, message: string): never {
@@ -76,6 +77,7 @@ async function loadWorkOrder(
       id: workOrders.id,
       reference: workOrders.reference,
       status: workOrders.status,
+      priority: workOrders.priority,
       siteId: workOrders.siteId,
       customerId: workOrders.customerId,
       organizationId: workOrders.organizationId,
@@ -378,6 +380,7 @@ export async function completeWorkOrderAction(formData: FormData): Promise<void>
     .update(workOrders)
     .set({ status: "pending_validation", completedAt: new Date(), updatedAt: new Date() })
     .where(eq(workOrders.id, workOrderId));
+  await ensureValidationCycle(actor.organizationId, workOrderId, workOrder.priority);
   await audit(actor, "update", "work_order", workOrderId, { status: "pending_validation" });
   revalidatePath(`/work-orders/${workOrderId}`);
   revalidatePath(`/work-orders/${workOrderId}/execute`);

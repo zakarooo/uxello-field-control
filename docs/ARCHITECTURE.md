@@ -149,7 +149,7 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Mesures rattachées à une réponse et à un équipement ; résultat calculé uniquement si un seuil validé existe, sinon `indeterminate`.
 - Photos et documents rattachés à une réponse via `checklist_response_attachments`, avec validation de format, taille, SHA-256 et audit.
 - Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire applicable, une mesure requise, une photo requise ou une signature requise manque, si un point d'arrêt bloquant reste ouvert ou si une anomalie critique est encore ouverte.
-- La validation finale et la clôture restent au lot 5.
+- La validation finale, les signatures et la clôture sont livrées au lot 5.
 
 ## Qualité et sécurité (lot 4)
 
@@ -177,6 +177,18 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Pièces jointes privées pour réponses, mesures, anomalies et actions correctives.
 - Blocage serveur de clôture centralisé dans `getWorkOrderClosureBlockers`.
 
+## Validation, signatures et restitution (lot 5)
+
+- Règles de validation configurables en base : niveau, ordre, application aux interventions critiques.
+- Cycle de validation créé à la soumission en validation ; un rejet renvoie l'intervention en cours et un nouveau cycle est créé à la resoumission.
+- Approbation séquentielle : un niveau ne peut être décidé avant les niveaux précédents.
+- Signature simple : nom, rôle, date, décision, empreinte SHA-256, IP et user-agent.
+- Clôture uniquement après validation complète et absence d'anomalie critique ouverte.
+- Rapport PDF généré côté serveur à partir d'un snapshot complet de l'intervention.
+- Versions de rapport stockées hors du dossier public, avec SHA-256 et trigger d'immutabilité.
+- Téléchargement authentifié, filtré par périmètre site et audité.
+- Indicateurs de conformité distincts du taux de réalisation des interventions.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
@@ -189,9 +201,9 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 
 ## Tests
 
-- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures, règles conditionnelles et commentaires proposés.
-- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération mono/multi-équipement, familles mixtes, absence de procédure, idempotence, règles conditionnelles, blocages de clôture, demandes de fiche et anti-doublon d'anomalie.
-- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain, mesure, commentaire proposé, photo, anomalie préremplie, clôture bloquée, demande de fiche, mobile 390 px, anomalie critique, autorisations et points d'arrêt.
+- **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures, règles conditionnelles, commentaires proposés, workflow de validation et résumé de conformité.
+- **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération mono/multi-équipement, familles mixtes, absence de procédure, idempotence, règles conditionnelles, blocages de clôture, demandes de fiche, anti-doublon d'anomalie, cycles de validation, PDF réel, hash et immutabilité d'archivage.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain, mesure, commentaire proposé, photo, anomalie préremplie, clôture bloquée, demande de fiche, mobile 390 px, validation, signature, clôture, téléchargement PDF, rejet motivé.
 - La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
 
 ## Limites d'architecture du lot 0

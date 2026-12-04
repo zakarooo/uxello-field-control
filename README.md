@@ -74,7 +74,16 @@ Le lot 4.5 ajoute :
 - Le blocage serveur de clôture pour contrôle, mesure, photo, signature, point d'arrêt ou anomalie critique.
 - Une expérience mobile terrain testée à 390 px.
 
-Les modules PDF, PWA, hors ligne et la signature électronique complète sont prévus dans les lots suivants.
+Le lot 5 ajoute :
+
+- La validation multi-niveaux avec règles explicites et cycles de validation.
+- La signature simple tracée avec empreinte SHA-256, IP et user-agent.
+- La clôture après validation complète et contrôle des anomalies critiques.
+- La génération de rapports PDF réels et versionnés.
+- L'archivage immuable des versions de rapport avec téléchargement authentifié.
+- Les indicateurs de conformité des contrôles, distincts du taux de réalisation.
+
+La PWA, le mode hors ligne et la signature électronique qualifiée restent hors périmètre de ce prototype.
 
 ## Démarrage rapide
 
@@ -145,6 +154,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Rapport de livraison lot 3](docs/LOT_3_REPORT.md)
 - [Rapport de livraison lot 4](docs/LOT_4_REPORT.md)
 - [Rapport de livraison lot 4.5](docs/LOT_4_5_REPORT.md)
+- [Rapport de livraison lot 5](docs/LOT_5_REPORT.md)
 
 ## Avertissements
 

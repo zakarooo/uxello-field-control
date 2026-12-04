@@ -1,16 +1,25 @@
-# Limites connues — Lots 0 à 4.5
+# Limites connues — Lots 0 à 5
 
 ## Périmètre fonctionnel
 
-Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos. Le lot 4 ajoute les anomalies, actions correctives, autorisations et points d'arrêt. Le lot 4.5 ajoute la génération intelligente par équipement, les règles conditionnelles, les commentaires proposés, les anomalies préremplies, les pièces jointes et le blocage de clôture.
+Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos. Le lot 4 ajoute les anomalies, actions correctives, autorisations et points d'arrêt. Le lot 4.5 ajoute la génération intelligente par équipement, les règles conditionnelles, les commentaires proposés, les anomalies préremplies, les pièces jointes et le blocage de clôture. Le lot 5 ajoute la validation multi-niveaux, les signatures simples, les rapports PDF archivés et les indicateurs de conformité.
 
 Encore non développé :
 
-- Signatures et validations finales en écriture complète.
-- Génération et archivage PDF.
+- Signature électronique qualifiée et archivage probant certifié.
 - PWA, mode hors ligne, synchronisation et résolution de conflits.
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
+
+## Limites du lot 5
+
+- La signature est une signature simple tracée (nom, rôle, horodatage, empreinte SHA-256, IP/UA), non qualifiée au sens eIDAS.
+- L'archivage PDF est local (`var/storage`) avec hash et immuabilité applicative ; il ne constitue pas un archivage probant certifié.
+- Les règles de validation DEMO sont fictives et administrées en base ; aucun seuil réglementaire réel n'est fourni.
+- Les validateurs ne reçoivent pas encore de notification automatique.
+- La réouverture d'une intervention clôturée n'est pas exposée dans l'interface.
+- Les rapports sont générés en français, sans modèle client personnalisable.
+- La PWA et le mode hors ligne restent hors périmètre.
 
 ## Limites du lot 4.5
 

@@ -89,8 +89,8 @@
 | Vérification MIME et magic bytes | **Implémenté (lot 1)** | Lot 1 |
 | Antivirus sur fichiers | Non implémenté | Selon cible de déploiement |
 | CSP stricte et en-têtes de sécurité complets | Non implémenté | Lot sécurité transverse |
-| Téléchargement PDF authentifié | Tables prêtes | Lot 5 |
-| Signature électronique simple | Tables et libellés prêts | Lot 5 |
+| Téléchargement PDF authentifié | **Implémenté (lot 5)** | Lot 5 |
+| Signature électronique simple | **Implémenté (lot 5), non qualifié** | Lot 5 |
 | PWA et stockage hors ligne | Non implémenté | Lot 6 |
 | Chiffrement des données IndexedDB | À décider | Lot 6 |
 | MFA / SSO | Non implémenté | Hors périmètre prototype |

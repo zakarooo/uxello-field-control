@@ -55,8 +55,8 @@ Le taux de réalisation mesure l'avancement des interventions. Il ne mesure **pa
 | Fiche intervention | Statut, progression, informations, équipements, anomalies, affectations, validations et points d'arrêt |
 | Anomalies | Registre, gravité, statut, échéance |
 | Procédures | Référentiel versionné, mentions fictives |
-| Rapports | Écran d'attente du lot 5, sans faux rapport |
-| Statistiques | Indicateurs disponibles et axes prévus |
+| Rapports | Rapports PDF versionnés, empreinte SHA-256 et téléchargement authentifié |
+| Statistiques | Avancement, conformité des contrôles, anomalies et actions |
 | Administration | Utilisateurs, rôles, permissions et audit récent |
 
 ## Clients, sites et patrimoine (lot 1)
@@ -122,7 +122,17 @@ Les utilisateurs habilités peuvent :
 - ajouter des photos ;
 - terminer la saisie et envoyer l'intervention en attente de validation.
 
-La terminaison est bloquée si un contrôle obligatoire n'est pas renseigné ou si un point d'arrêt bloquant reste ouvert. Les signatures et la validation finale arrivent au lot 5.
+La terminaison est bloquée si un contrôle obligatoire, une mesure, une photo ou une signature requise manque, ou si un point d'arrêt bloquant reste ouvert.
+
+## Validation, signature et rapports (lot 5)
+
+- Les interventions terminées passent en attente de validation et un cycle de validation est créé.
+- Le validateur approuve ou rejette chaque niveau dans l'ordre défini.
+- Une approbation enregistre une signature simple avec nom, rôle, horodatage et empreinte SHA-256.
+- Un rejet motivé renvoie l'intervention en cours ; une nouvelle soumission crée un nouveau cycle.
+- Après validation complète, l'intervention peut être clôturée si aucune anomalie critique n'est ouverte.
+- Un rapport PDF peut être généré, versionné et téléchargé ; chaque version archivée est immuable.
+- Les rapports et signatures sont accessibles selon les permissions et le périmètre site.
 
 ## Qualité et sécurité (lot 4)
 

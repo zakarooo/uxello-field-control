@@ -28,6 +28,7 @@ import {
   procedureSteps,
   procedureVersions,
   procedures,
+  reports,
   rolePermissions,
   roles,
   signatures,
@@ -35,6 +36,7 @@ import {
   stopPoints,
   userSiteAssignments,
   users,
+  validationRules,
   validations,
   workOrderAssignments,
   workOrderEquipment,
@@ -220,6 +222,15 @@ async function seed() {
   if (existingOrg[0]) {
     const orgId = existingOrg[0].id;
     await db.execute(sql`TRUNCATE TABLE audit_logs`);
+    await db.execute(sql`ALTER TABLE report_versions DISABLE TRIGGER report_versions_immutability`);
+    try {
+      await db.execute(
+        sql`delete from report_versions where report_id in (select id from reports where organization_id = ${orgId})`,
+      );
+    } finally {
+      await db.execute(sql`ALTER TABLE report_versions ENABLE TRIGGER report_versions_immutability`);
+    }
+    await db.delete(reports).where(eq(reports.organizationId, orgId));
     await db.delete(workOrders).where(eq(workOrders.organizationId, orgId));
     await db.delete(anomalies).where(eq(anomalies.organizationId, orgId));
     await db.delete(attachments).where(eq(attachments.organizationId, orgId));
@@ -298,6 +309,27 @@ async function seed() {
       })),
     ),
   );
+
+  await db.insert(validationRules).values([
+    {
+      id: uuid(870),
+      organizationId: ORG_ID,
+      level: "manager",
+      label: "Validation responsable d'affaires",
+      position: 1,
+      criticalOnly: false,
+      isActive: true,
+    },
+    {
+      id: uuid(871),
+      organizationId: ORG_ID,
+      level: "verification",
+      label: "Vérification qualité finale",
+      position: 2,
+      criticalOnly: true,
+      isActive: true,
+    },
+  ]);
 
   await db.insert(users).values(
     DEMO_USERS.map((user) => ({
@@ -691,14 +723,15 @@ async function seed() {
   ]);
 
   await db.insert(validations).values([
-    { id: uuid(880), organizationId: ORG_ID, workOrderId: WORK_ORDERS[1].id, level: "team_lead", validatorId: USER_IDS.teamLead, decision: "pending", comment: "En attente de validation du responsable d'affaires.", documentType: "work_order", documentId: WORK_ORDERS[1].id, documentVersion: 1 },
-    { id: uuid(881), organizationId: ORG_ID, workOrderId: WORK_ORDERS[5].id, level: "business_manager", validatorId: USER_IDS.businessManager, decision: "approved", comment: "Contrôles conformes, réserve sur la fermeture automatique traitée.", decidedAt: instantOffset(-14, 17), documentType: "work_order", documentId: WORK_ORDERS[5].id, documentVersion: 1 },
-    { id: uuid(882), organizationId: ORG_ID, workOrderId: WORK_ORDERS[6].id, level: "verifier", validatorId: USER_IDS.verifier, decision: "approved", comment: "Rapport et contrôles vérifiés.", decidedAt: instantOffset(-39, 17), documentType: "work_order", documentId: WORK_ORDERS[6].id, documentVersion: 1 },
+    { id: uuid(880), organizationId: ORG_ID, workOrderId: WORK_ORDERS[1].id, level: "manager", label: "Validation responsable d'affaires", position: 1, validationCycle: 1, validatorId: USER_IDS.businessManager, decision: "pending", comment: "En attente de validation du responsable d'affaires.", documentType: "work_order", documentId: WORK_ORDERS[1].id, documentVersion: 1 },
+    { id: uuid(881), organizationId: ORG_ID, workOrderId: WORK_ORDERS[5].id, level: "manager", label: "Validation responsable d'affaires", position: 1, validationCycle: 1, validatorId: USER_IDS.businessManager, decision: "approved", comment: "Contrôles conformes, réserve sur la fermeture automatique traitée.", decidedAt: instantOffset(-14, 17), documentType: "work_order", documentId: WORK_ORDERS[5].id, documentVersion: 1 },
+    { id: uuid(882), organizationId: ORG_ID, workOrderId: WORK_ORDERS[6].id, level: "manager", label: "Validation responsable d'affaires", position: 1, validationCycle: 1, validatorId: USER_IDS.businessManager, decision: "approved", comment: "Rapport et contrôles vérifiés.", decidedAt: instantOffset(-39, 17), documentType: "work_order", documentId: WORK_ORDERS[6].id, documentVersion: 1 },
+    { id: uuid(883), organizationId: ORG_ID, workOrderId: WORK_ORDERS[10].id, level: "manager", label: "Validation responsable d'affaires", position: 1, validationCycle: 1, decision: "pending", comment: "En attente de validation.", documentType: "work_order", documentId: WORK_ORDERS[10].id, documentVersion: 1 },
   ]);
 
   await db.insert(signatures).values([
     { id: uuid(890), validationId: uuid(881), signerId: USER_IDS.businessManager, signerName: "Sophie Marchand", signerRole: "Responsable d'affaires", signedAt: instantOffset(-14, 17), documentType: "work_order", documentId: WORK_ORDERS[5].id, documentVersion: 1, decision: "approved", comment: "Validation simple de démonstration, non qualifiée.", evidenceHash: createHash("sha256").update("demo-signature-wo-0006").digest("hex") },
-    { id: uuid(891), validationId: uuid(882), signerId: USER_IDS.verifier, signerName: "Inès Moreau", signerRole: "Vérificatrice", signedAt: instantOffset(-39, 17), documentType: "work_order", documentId: WORK_ORDERS[6].id, documentVersion: 1, decision: "approved", comment: "Validation simple de démonstration, non qualifiée.", evidenceHash: createHash("sha256").update("demo-signature-wo-0007").digest("hex") },
+    { id: uuid(891), validationId: uuid(882), signerId: USER_IDS.businessManager, signerName: "Sophie Marchand", signerRole: "Responsable d'affaires", signedAt: instantOffset(-39, 17), documentType: "work_order", documentId: WORK_ORDERS[6].id, documentVersion: 1, decision: "approved", comment: "Validation simple de démonstration, non qualifiée.", evidenceHash: createHash("sha256").update("demo-signature-wo-0007").digest("hex") },
   ]);
 
   const attachmentId = uuid(900);

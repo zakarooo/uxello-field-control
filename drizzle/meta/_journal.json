@@ -57,6 +57,13 @@
       "when": 1796392564270,
       "tag": "0007_left_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796394615833,
+      "tag": "0008_little_ogun",
+      "breakpoints": true
     }
   ]
 }

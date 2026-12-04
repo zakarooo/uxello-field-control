@@ -1146,6 +1146,9 @@ export const validations = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     workOrderId: uuid("work_order_id").references(() => workOrders.id, { onDelete: "cascade" }),
     level: text("level").notNull(),
+    label: text("label"),
+    position: integer("position").notNull().default(1),
+    validationCycle: integer("validation_cycle").notNull().default(1),
     validatorId: text("validator_id").references(() => users.id, { onDelete: "set null" }),
     decision: validationDecisionEnum("decision").notNull().default("pending"),
     comment: text("comment"),
@@ -1158,6 +1161,32 @@ export const validations = pgTable(
   (t) => [
     index("validations_work_order_idx").on(t.workOrderId),
     index("validations_decision_idx").on(t.decision),
+    uniqueIndex("validations_work_order_level_cycle_unique").on(
+      t.workOrderId,
+      t.level,
+      t.validationCycle,
+    ),
+  ],
+);
+
+export const validationRules = pgTable(
+  "validation_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    level: text("level").notNull(),
+    label: text("label").notNull(),
+    position: integer("position").notNull(),
+    roleCode: text("role_code"),
+    criticalOnly: boolean("critical_only").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("validation_rules_org_level_unique").on(t.organizationId, t.level),
+    index("validation_rules_org_position_idx").on(t.organizationId, t.position),
   ],
 );
 
@@ -1180,7 +1209,10 @@ export const signatures = pgTable(
     userAgent: text("user_agent"),
     createdAt: timestamps.createdAt,
   },
-  (t) => [index("signatures_validation_idx").on(t.validationId)],
+  (t) => [
+    index("signatures_validation_idx").on(t.validationId),
+    uniqueIndex("signatures_validation_unique").on(t.validationId),
+  ],
 );
 
 export const reports = pgTable(
@@ -1201,6 +1233,7 @@ export const reports = pgTable(
   },
   (t) => [
     uniqueIndex("reports_org_number_unique").on(t.organizationId, t.reportNumber),
+    uniqueIndex("reports_org_work_order_unique").on(t.organizationId, t.workOrderId),
     index("reports_work_order_idx").on(t.workOrderId),
   ],
 );

@@ -2,6 +2,9 @@ import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   anomalies,
+  checklistItems,
+  checklistResponses,
+  checklists,
   correctiveActions,
   customers,
   equipment,
@@ -13,6 +16,7 @@ import {
 import type { DashboardFilters } from "@/lib/filters";
 import { getVisibleSiteIds, getWorkOrderScopeCondition, siteScopeCondition, type SiteScope } from "@/server/auth/scope";
 import type { Actor } from "@/server/auth/actor";
+import { conformityRate, type ChecklistResultCounts } from "@/lib/validation-workflow";
 
 const countExpression = sql<number>`count(*)::int`;
 
@@ -34,7 +38,10 @@ export type DashboardData = {
     criticalAnomalies: number;
     overdueActions: number;
     completionRate: number;
+    conformityRate: number;
+    nonTestedControls: number;
   };
+  controlResults: ChecklistResultCounts & { conformityRate: number };
   statusCounts: Record<string, number>;
   anomaliesBySeverity: Array<{ severity: string; count: number }>;
   activityCounts: Array<{ type: string; count: number }>;
@@ -109,6 +116,32 @@ export async function getDashboardData(
     .from(workOrders)
     .where(where)
     .groupBy(workOrders.type);
+
+  const controlRows = await db
+    .select({ result: checklistResponses.result, count: countExpression })
+    .from(checklistResponses)
+    .innerJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .innerJoin(checklists, eq(checklistItems.checklistId, checklists.id))
+    .innerJoin(workOrders, eq(checklists.workOrderId, workOrders.id))
+    .where(where)
+    .groupBy(checklistResponses.result);
+
+  const controlResults: ChecklistResultCounts = {
+    total: 0,
+    conforme: 0,
+    nonConforme: 0,
+    nonApplicable: 0,
+    nonTeste: 0,
+    pending: 0,
+  };
+  for (const row of controlRows) {
+    controlResults.total += row.count;
+    if (row.result === "conforme") controlResults.conforme += row.count;
+    else if (row.result === "non_conforme") controlResults.nonConforme += row.count;
+    else if (row.result === "non_applicable") controlResults.nonApplicable += row.count;
+    else if (row.result === "non_teste") controlResults.nonTeste += row.count;
+    else controlResults.pending += row.count;
+  }
 
   const anomalyConditions: Array<SQL | undefined> = [
     eq(anomalies.organizationId, actor.organizationId),
@@ -243,7 +276,10 @@ export async function getDashboardData(
       criticalAnomalies,
       overdueActions: overdueRows[0]?.count ?? 0,
       completionRate: completionBase > 0 ? completed / completionBase : 0,
+      conformityRate: conformityRate(controlResults),
+      nonTestedControls: controlResults.nonTeste,
     },
+    controlResults: { ...controlResults, conformityRate: conformityRate(controlResults) },
     statusCounts,
     anomaliesBySeverity: anomalySeverityRows,
     activityCounts: activityRows,

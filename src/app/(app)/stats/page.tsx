@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BarChart3, Gauge, TimerOff, TriangleAlert } from "lucide-react";
+import { BarChart3, ClipboardCheck, Gauge, TimerOff, TriangleAlert } from "lucide-react";
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { ActivityChart, SeverityChart } from "@/components/dashboard/charts";
 import {
@@ -44,14 +44,14 @@ export default async function StatsPage({
       <DashboardFilters filters={filters} options={data.filterOptions} action="/stats" />
 
       <div className="mb-4">
-        <InlineNotice tone="info" title="Ne pas confondre les indicateurs">
-          Le taux de réalisation mesure l&apos;avancement des interventions. Il ne mesure pas la
-          conformité des contrôles réalisés, ni la conformité globale d&apos;une installation. Ces
-          taux seront calculés séparément lorsque le moteur de checklists sera livré.
+        <InlineNotice tone="info" title="Deux lectures distinctes">
+          Le taux de réalisation mesure l&apos;avancement des interventions. Le taux de conformité
+          porte uniquement sur les contrôles évalués (conformes et non conformes) : les contrôles non
+          testés, non applicables ou non renseignés ne valent jamais conformité.
         </InlineNotice>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard
           label="Interventions"
           value={data.kpis.total}
@@ -65,6 +65,20 @@ export default async function StatsPage({
           hint="Validées ou clôturées, hors annulées"
           icon={<Gauge className="size-4" aria-hidden="true" />}
           tone="success"
+        />
+        <KpiCard
+          label="Conformité des contrôles"
+          value={formatPercent(data.kpis.conformityRate)}
+          hint={`${data.controlResults.conforme} conformes / ${data.controlResults.conforme + data.controlResults.nonConforme} évalués`}
+          icon={<ClipboardCheck className="size-4" aria-hidden="true" />}
+          tone={data.kpis.conformityRate >= 0.9 ? "success" : "warning"}
+        />
+        <KpiCard
+          label="Contrôles non testés"
+          value={data.kpis.nonTestedControls}
+          hint={`${data.controlResults.nonApplicable} non applicable(s) · ${data.controlResults.pending} non renseigné(s)`}
+          icon={<TriangleAlert className="size-4" aria-hidden="true" />}
+          tone={data.kpis.nonTestedControls > 0 ? "warning" : "neutral"}
         />
         <KpiCard
           label="Anomalies ouvertes"
@@ -95,20 +109,21 @@ export default async function StatsPage({
         </CardHeader>
         <CardContent className="grid gap-4 text-sm text-muted sm:grid-cols-2">
           <div>
-            <p className="font-semibold text-navy-900">Taux de réalisation des interventions</p>
-            <ProgressBar value={data.kpis.completionRate} tone="success" className="mt-2" />
+            <p className="font-semibold text-navy-900">Conformité des contrôles évalués</p>
+            <ProgressBar value={data.controlResults.conformityRate} tone="brand" className="mt-2" />
             <p className="mt-2 text-xs leading-5">
-              {formatPercent(data.kpis.completionRate)} des interventions non annulées sont validées
-              ou clôturées.
+              {data.controlResults.conforme} conforme(s), {data.controlResults.nonConforme} non
+              conforme(s), {data.controlResults.nonApplicable} non applicable(s),{" "}
+              {data.controlResults.nonTeste} non testé(s).
             </p>
           </div>
           <div>
-            <p className="font-semibold text-navy-900">Indicateurs prévus aux lots suivants</p>
+            <p className="font-semibold text-navy-900">Limites de lecture</p>
             <ul className="mt-2 space-y-1 text-xs leading-5">
-              <li>• Taux de conformité des contrôles réalisés</li>
-              <li>• Contrôles non testés et non applicables</li>
-              <li>• Délais de traitement et performance par technicien</li>
-              <li>• Historique détaillé par site et par période</li>
+              <li>• Les contrôles non testés ne sont jamais comptés comme conformes.</li>
+              <li>• Les contrôles non applicables sont exclus du taux de conformité.</li>
+              <li>• Le taux de conformité ne vaut pas conformité globale de l&apos;installation.</li>
+              <li>• Les seuils et règles métier doivent être validés par un expert.</li>
             </ul>
           </div>
         </CardContent>

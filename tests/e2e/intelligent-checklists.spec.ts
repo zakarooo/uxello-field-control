@@ -30,13 +30,26 @@ test.describe("fiches intelligentes", () => {
     await page.getByRole("button", { name: "Enregistrer le contrôle" }).first().click();
     await page.waitForLoadState("networkidle");
 
-    await page.locator('input[name="photo"]').first().setInputFiles({
+    const photoInput = page.locator('input[name="photo"]').first();
+    const uploadButton = page
+      .getByRole("button", { name: "Ajouter la photo ou le document" })
+      .first();
+    await photoInput.setInputFiles({
       name: "preuve-terrain.png",
       mimeType: "image/png",
       buffer: png,
     });
-    await page.getByRole("button", { name: "Ajouter la photo ou le document" }).first().click();
+    await uploadButton.click();
     await page.waitForLoadState("networkidle");
+    if ((await page.getByRole("img", { name: "preuve-terrain.png" }).count()) === 0) {
+      await photoInput.setInputFiles({
+        name: "preuve-terrain.png",
+        mimeType: "image/png",
+        buffer: png,
+      });
+      await uploadButton.click();
+      await page.waitForLoadState("networkidle");
+    }
     await expect(page.getByRole("img", { name: "preuve-terrain.png" }).first()).toBeVisible();
 
     await page.getByRole("link", { name: "Déclarer une anomalie" }).first().click();

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   DoorOpen,
+  FileText,
   Flame,
   ListChecks,
   ShieldAlert,
@@ -38,6 +39,11 @@ import {
 } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { generateChecklistsAction } from "@/server/actions/procedures";
+import { generateReportAction } from "@/server/actions/reports";
+import {
+  closeWorkOrderAction,
+  decideValidationAction,
+} from "@/server/actions/validation";
 import {
   addWorkOrderAssignmentAction,
   addWorkOrderEquipmentAction,
@@ -55,6 +61,8 @@ import { can, requireActor } from "@/server/auth/actor";
 import { getEquipmentOptionsForSite, getOrganizationUsers } from "@/server/services/catalog";
 import { getWorkOrderDetail } from "@/server/services/portfolio";
 import { getWorkOrderChecklistCoverage } from "@/server/services/procedures";
+import { getReportsForWorkOrder } from "@/server/services/reports";
+import { getWorkOrderValidationState } from "@/server/services/validation";
 import {
   getStopPointsForWorkOrder,
   getWorkOrderAuthorizations,
@@ -108,6 +116,14 @@ export default async function WorkOrderDetailPage({
   ]);
   const checklistCoverage = await getWorkOrderChecklistCoverage(actor, workOrder.id);
   const uncoveredEquipment = checklistCoverage.filter((row) => !row.hasChecklist);
+  const canValidate = can(actor, PERMISSIONS.VALIDATION_PERFORM);
+  const canGenerateReport = can(actor, PERMISSIONS.REPORT_GENERATE);
+  const canCloseWorkOrder =
+    can(actor, PERMISSIONS.WORK_ORDER_MANAGE) || canValidate;
+  const [validationState, report] = await Promise.all([
+    getWorkOrderValidationState(actor, workOrder.id),
+    getReportsForWorkOrder(actor, workOrder.id),
+  ]);
   const blockingStopPoints = stopPoints.filter((point) => point.blocking && point.status !== "released");
   const openCriticalAnomalies = anomalies.filter(
     (anomaly) => anomaly.severity === "critical" && !["validated", "closed"].includes(anomaly.status),
@@ -157,10 +173,35 @@ export default async function WorkOrderDetailPage({
       <div className="mb-4 space-y-3">
         {completed ? (
           <InlineNotice tone="success" title="Intervention terminée et envoyée en validation">
-            Les contrôles et mesures sont enregistrés. La validation finale sera disponible au lot 5.
+            Les contrôles et mesures sont enregistrés. Les niveaux de validation applicables ont été
+            initialisés et attendent leur décision.
           </InlineNotice>
         ) : null}
-        {error ? <InlineNotice tone="danger" title="Impossible de générer les checklists">{error}</InlineNotice> : null}
+        {query.validation === "approved" ? (
+          <InlineNotice tone="success" title="Validation enregistrée">
+            La décision et sa signature simple ont été tracées. Les niveaux restants doivent encore
+            être approuvés avant la clôture.
+          </InlineNotice>
+        ) : null}
+        {query.validation === "rejected" ? (
+          <InlineNotice tone="warning" title="Validation refusée">
+            L&apos;intervention repasse en cours. Les corrections doivent être apportées puis une
+            nouvelle soumission créera un nouveau cycle de validation.
+          </InlineNotice>
+        ) : null}
+        {query.closed === "1" ? (
+          <InlineNotice tone="success" title="Intervention clôturée">
+            Tous les niveaux requis étaient approuvés et aucune anomalie critique ouverte ne
+            bloquait la clôture.
+          </InlineNotice>
+        ) : null}
+        {typeof query.report === "string" ? (
+          <InlineNotice tone="success" title={`Rapport ${query.report} généré`}>
+            Le PDF est archivé avec une empreinte SHA-256 et peut être téléchargé depuis la section
+            Validation et restitution.
+          </InlineNotice>
+        ) : null}
+        {error ? <InlineNotice tone="danger" title="Action impossible">{error}</InlineNotice> : null}
         {missingChecklists > 0 ? (
           <InlineNotice tone="warning" title={`${missingChecklists} équipement(s) sans procédure applicable`}>
             Certains équipements n&apos;ont pas reçu de checklist. Vérifiez qu&apos;une procédure publiée
@@ -517,29 +558,191 @@ export default async function WorkOrderDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle description="Décisions de validation enregistrées.">Validations</CardTitle>
+              <CardTitle description="Décisions, signatures et clôture de l'intervention.">
+                Validation et restitution
+              </CardTitle>
+              {validationState ? (
+                <Badge tone={validationState.progress.allApproved ? "success" : "warning"}>
+                  {validationState.progress.approvedCount}/{validationState.progress.totalRequired}
+                </Badge>
+              ) : null}
             </CardHeader>
             <CardContent className="pt-3">
-              {validations.length === 0 ? (
-                <p className="text-sm text-muted">Aucune validation enregistrée.</p>
+              {!validationState || validationState.applicableRules.length === 0 ? (
+                <p className="text-sm text-muted">
+                  Aucune règle de validation active. La validation ne peut pas être initialisée.
+                </p>
               ) : (
-                <ul className="space-y-3">
-                  {validations.map((validation) => (
-                    <li key={validation.id} className="rounded-lg border border-line px-3 py-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold uppercase tracking-wide text-navy-800">
-                          {validation.level.replaceAll("_", " ")}
-                        </p>
-                        <StatusBadge kind="validation" value={validation.decision} />
-                      </div>
-                      <p className="mt-1 text-xs text-muted">
-                        {validation.validatorName ?? "Validateur non renseigné"} ·{" "}
-                        {formatDateTime(validation.decidedAt)}
+                <>
+                  <div className="mb-3 rounded-lg border border-line bg-navy-50/60 px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
+                      Cycle {validationState.cycle} · priorité {validationState.priority}
+                    </p>
+                    <p className="mt-1 text-xs text-navy-800">
+                      {validationState.progress.allApproved
+                        ? "Tous les niveaux requis sont approuvés."
+                        : validationState.progress.nextLevel === null
+                          ? "Aucun niveau requis."
+                          : `Niveau attendu : ${
+                              validationState.applicableRules.find(
+                                (rule) => rule.level === validationState.progress.nextLevel,
+                              )?.label ?? validationState.progress.nextLevel
+                            }.`}
+                    </p>
+                    {validationState.isCritical ? (
+                      <p className="mt-1 text-[10px] text-danger-700">
+                        Intervention critique : les niveaux supplémentaires obligatoires
+                        s&apos;appliquent.
                       </p>
-                    </li>
-                  ))}
-                </ul>
+                    ) : null}
+                  </div>
+
+                  <ul className="space-y-3">
+                    {validationState.applicableRules.map((rule) => {
+                      const row = validationState.validations.find(
+                        (validation) => validation.level === rule.level,
+                      );
+                      const canDecide =
+                        canValidate &&
+                        validationState.status === "pending_validation" &&
+                        validationState.progress.nextLevel === rule.level &&
+                        row?.decision === "pending";
+                      return (
+                        <li key={rule.level} className="rounded-lg border border-line px-3 py-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-bold uppercase tracking-wide text-navy-800">
+                                {rule.label}
+                              </p>
+                              <p className="text-[10px] text-muted">
+                                Niveau {rule.position}
+                                {rule.criticalOnly ? " · critique uniquement" : ""}
+                              </p>
+                            </div>
+                            <StatusBadge kind="validation" value={row?.decision ?? "pending"} />
+                          </div>
+                          {row?.validatorName ? (
+                            <p className="mt-1 text-xs text-muted">
+                              {row.validatorName} · {formatDateTime(row.decidedAt)}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-xs text-muted">En attente de décision.</p>
+                          )}
+                          {row?.comment ? (
+                            <p className="mt-1 text-xs leading-5 text-navy-800">
+                              Commentaire : {row.comment}
+                            </p>
+                          ) : null}
+                          {row?.signature ? (
+                            <p className="mt-1 break-all font-mono text-[9px] text-muted">
+                              Signature simple · {row.signature.signerName} (
+                              {row.signature.signerRole}) · empreinte{" "}
+                              {row.signature.evidenceHash.slice(0, 20)}…
+                            </p>
+                          ) : null}
+                          {canDecide && row ? (
+                            <form action={decideValidationAction} className="mt-2 space-y-2 border-t border-line pt-2">
+                              <input type="hidden" name="validationId" value={row.id} />
+                              <textarea
+                                name="comment"
+                                rows={2}
+                                placeholder="Commentaire de validation (obligatoire en cas de rejet)"
+                                className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-xs"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                <Button type="submit" name="decision" value="approved" size="sm">
+                                  Approuver et signer
+                                </Button>
+                                <Button
+                                  type="submit"
+                                  name="decision"
+                                  value="rejected"
+                                  size="sm"
+                                  variant="danger"
+                                >
+                                  Rejeter et renvoyer en cours
+                                </Button>
+                              </div>
+                              <p className="text-[10px] leading-4 text-muted">
+                                Signature simple tracée avec nom, rôle, horodatage et empreinte
+                                SHA-256. Signature non qualifiée.
+                              </p>
+                            </form>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
+
+              {validationState?.status === "validated" ? (
+                <div className="mt-4 rounded-lg border border-success-200 bg-success-50/60 p-3">
+                  <p className="text-xs font-bold text-success-700">
+                    Intervention validée : clôture possible
+                  </p>
+                  {canCloseWorkOrder ? (
+                    <form action={closeWorkOrderAction} className="mt-2">
+                      <input type="hidden" name="workOrderId" value={workOrder.id} />
+                      <Button type="submit" size="sm">
+                        Clôturer l&apos;intervention
+                      </Button>
+                    </form>
+                  ) : (
+                    <p className="mt-1 text-[10px] text-muted">
+                      Votre rôle ne permet pas de clôturer l&apos;intervention.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+
+              {validationState &&
+              (validationState.status === "validated" || validationState.status === "closed") ? (
+                <div className="mt-4 border-t border-line pt-3">
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+                    <FileText className="size-3.5" aria-hidden="true" />
+                    Rapport PDF
+                  </p>
+                  {report && report.versions.length > 0 ? (
+                    <ul className="mt-2 space-y-1.5">
+                      {report.versions.map((version) => (
+                        <li
+                          key={version.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-2 py-1.5 text-xs"
+                        >
+                          <span>
+                            {report.reportNumber} · v{version.versionNumber} ·{" "}
+                            {formatDateTime(version.generatedAt)}
+                          </span>
+                          <a
+                            href={`/api/reports/${version.id}`}
+                            className="font-bold text-brand-700 hover:underline"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Télécharger le PDF
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted">Aucun rapport généré.</p>
+                  )}
+                  {canGenerateReport ? (
+                    <form action={generateReportAction} className="mt-2">
+                      <input type="hidden" name="workOrderId" value={workOrder.id} />
+                      <Button type="submit" size="sm" variant="secondary">
+                        <FileText className="size-3.5" aria-hidden="true" />
+                        {report ? "Générer une nouvelle version" : "Générer le rapport PDF"}
+                      </Button>
+                    </form>
+                  ) : null}
+                  <p className="mt-2 text-[10px] leading-4 text-muted">
+                    Le PDF est stocké hors du dossier public, avec empreinte SHA-256 et version
+                    archivée immuable.
+                  </p>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -698,7 +901,8 @@ export default async function WorkOrderDetailPage({
               </p>
               <p className="flex items-start gap-2">
                 <ClipboardCheck className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
-                La validation finale, les signatures et la clôture seront livrées au lot 5.
+                La validation multi-niveaux, les signatures simples et la clôture sont disponibles
+                dans la section Validation et restitution.
               </p>
               {canExecute ? (
                 <LinkButton href={`/work-orders/${workOrder.id}/execute`} size="sm" variant="secondary">

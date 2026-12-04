@@ -16,6 +16,7 @@ Le schéma complet est défini dans `src/db/schema.ts` et versionné dans `drizz
 - Migration `0005_checklist_response_attachments` : photos privées de réponses.
 - Migration `0006_intelligent_checklists` : règles conditionnelles, commentaires, matrice de gravité, pièces jointes et anti-doublon d'anomalie.
 - Migration `0007_left_goliath` : demandes de fiche manquante.
+- Migration `0008_little_ogun` : règles et cycles de validation, unicité des signatures, unicité des rapports par intervention, immutabilité des versions archivées.
 
 ## Organisation et identité
 
@@ -114,13 +115,18 @@ Un point d'arrêt `released` exige `released_by`, `released_at` et `proof`.
 
 | Table | Rôle |
 |---|---|
-| `validations` | Décision par niveau (technicien, chef d'équipe, responsable, vérificateur…) |
-| `signatures` | Preuve de signature simple, hash, IP, user-agent |
-| `reports` | Rapport logique par intervention |
-| `report_versions` | Version PDF, snapshot, SHA-256, archivage |
+| `validation_rules` | Niveaux actifs, ordre, application aux interventions critiques |
+| `validations` | Décision par niveau et par cycle de validation |
+| `signatures` | Preuve de signature simple, hash, IP, user-agent, unicité par validation |
+| `reports` | Rapport logique par intervention, numéro et version courante |
+| `report_versions` | Version PDF, snapshot, SHA-256, archivage immuable |
 | `notifications` | Notifications applicatives |
 | `audit_logs` | Journal append-only chaîné |
 | `sync_operations` | Idempotence de la synchronisation hors ligne |
+
+Un rejet de validation renvoie l'intervention en `in_progress`. Une nouvelle soumission crée un nouveau cycle ; les décisions et signatures des cycles précédents restent tracées.
+
+Une version de rapport archivée est immuable : le trigger PostgreSQL refuse toute modification ou suppression.
 
 La signature prévue est une **signature électronique simple**, non qualifiée. Elle ne doit pas être présentée comme une signature légale qualifiée.
 
@@ -130,7 +136,10 @@ La signature prévue est une **signature électronique simple**, non qualifiée.
 - Index : statut et date des interventions, site, business unit, responsable, échéances des actions correctives, sévérité des anomalies.
 - `sync_operations` : unique `(user_id, client_operation_id)`.
 - `checklist_responses` : unique par point de contrôle.
-- `report_versions` : unique `(report_id, version_number)`.
+- `validations` : unique `(work_order_id, level, validation_cycle)`.
+- `signatures` : unique par validation.
+- `reports` : unique par version de rapport et par `(organization_id, work_order_id)`.
+- `report_versions` : unique `(report_id, version_number)`, immuable si archivée.
 
 ## Migration et seed
 
