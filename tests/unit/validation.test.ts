@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  anomalyFormSchema,
+  authorizationFormSchema,
   customerFormSchema,
   equipmentDocumentFormSchema,
   equipmentFormSchema,
   procedureFormSchema,
   procedureStepFormSchema,
   siteFormSchema,
+  stopPointFormSchema,
 } from "@/lib/validation";
 
 const siteId = "00000000-0000-4000-8000-000000000020";
@@ -105,5 +108,36 @@ describe("validation des formulaires patrimoine", () => {
     expect(step.requiresMeasurement).toBe(false);
     expect(step.requiresPhoto).toBe(false);
     expect(step.requiresSignature).toBe(true);
+  });
+
+  it("valide une anomalie, une autorisation et un point d'arrêt", () => {
+    expect(
+      anomalyFormSchema.safeParse({
+        workOrderId: "",
+        equipmentId: "00000000-0000-4000-8000-000000000060",
+        checklistResponseId: "",
+        title: "Anomalie test",
+        description: "",
+        severity: "critical",
+        priority: "high",
+        responsibleId: "",
+        dueDate: "",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      authorizationFormSchema.safeParse({
+        operationType: "neutralisation",
+        equipmentId: "",
+        justification: "Diagnostic nécessaire.",
+        compensatingMeasures: "Ronde de surveillance.",
+        startsAt: "2026-12-04T08:00",
+        endsAt: "2026-12-04T18:00",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      stopPointFormSchema.safeParse({ label: "Remise en service", authorizationId: "" }).success,
+    ).toBe(true);
   });
 });

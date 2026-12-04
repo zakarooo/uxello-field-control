@@ -72,6 +72,17 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 7. **Blocage** : tenter de terminer une intervention avec un contrôle obligatoire manquant ou un point d'arrêt ouvert.
 8. **Terminaison** : sur une intervention sans point d'arrêt bloquant, terminer et constater le passage en attente de validation.
 
+## Scénario 7 — Anomalie critique, autorisation et point d'arrêt (8 minutes)
+
+1. **Connexion administrateur**.
+2. **Anomalies** : ouvrir `ANO-2026-001` « Défaut de supervision persistant ».
+3. **Résolution** : constater l'absence de clôture directe, saisir une preuve, marquer résolue, valider puis clôturer.
+4. **Action corrective** : ouvrir `ANO-2026-002`, ajouter une action corrective avec responsable et échéance.
+5. **Autorisations** : ouvrir le registre, montrer la neutralisation active et sa remise en service avec preuve.
+6. **Point d'arrêt** : ouvrir `WO-2026-0005`, constater le point d'arrêt bloquant, saisir une preuve de levée.
+7. **Contrôle** : vérifier que la clôture reste bloquée tant que le point d'arrêt n'est pas levé.
+8. **Périmètre** : vérifier que le technicien n'accède pas au registre des autorisations.
+
 ## Scénarios prévus aux lots suivants
 
 ### Sprinkler — du contrôle au rapport

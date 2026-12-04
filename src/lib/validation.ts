@@ -182,6 +182,61 @@ export const measurementFormSchema = z.object({
   comment: optionalText,
 });
 
+export const anomalyFormSchema = z.object({
+  workOrderId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  equipmentId: uuid,
+  checklistResponseId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  title: z.string().trim().min(2, "Titre trop court").max(200),
+  description: optionalText,
+  severity: z.enum(["low", "medium", "high", "critical"]),
+  priority: z.enum(["low", "medium", "high", "critical"]),
+  responsibleId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  dueDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || null),
+});
+
+export const correctiveActionFormSchema = z.object({
+  description: z.string().trim().min(2, "Description trop courte").max(500),
+  ownerId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  dueDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || null),
+});
+
+export const anomalyResolutionFormSchema = z.object({
+  resolutionEvidence: z.string().trim().min(5, "Preuve de résolution requise").max(2000),
+});
+
+export const authorizationFormSchema = z.object({
+  operationType: z.enum([
+    "neutralisation",
+    "inhibition",
+    "mise_hors_service",
+    "intervention_critique",
+    "essai_securite",
+    "remise_en_service",
+  ]),
+  equipmentId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  justification: z.string().trim().min(5, "Justification trop courte").max(2000),
+  compensatingMeasures: z.string().trim().min(5, "Mesures compensatoires requises").max(2000),
+  startsAt: z.string().trim().min(1, "Date de début requise"),
+  endsAt: z.string().trim().min(1, "Date de fin requise"),
+});
+
+export const stopPointFormSchema = z.object({
+  label: z.string().trim().min(2, "Libellé trop court").max(200),
+  authorizationId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+});
+
 export const allowedMimeTypes = [
   "application/pdf",
   "image/jpeg",

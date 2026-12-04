@@ -90,6 +90,15 @@ export const AUTHORIZATION_STATUS_LABELS: Record<string, string> = {
   restored: "Remise en service",
 };
 
+export const AUTHORIZATION_OPERATION_LABELS: Record<string, string> = {
+  neutralisation: "Neutralisation",
+  inhibition: "Inhibition",
+  mise_hors_service: "Mise hors service",
+  intervention_critique: "Intervention sur équipement critique",
+  essai_securite: "Essai pouvant affecter la sécurité",
+  remise_en_service: "Remise en service",
+};
+
 export const STOP_POINT_STATUS_LABELS: Record<string, string> = {
   pending: "En attente",
   released: "Levée",

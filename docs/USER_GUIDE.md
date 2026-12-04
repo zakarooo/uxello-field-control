@@ -124,6 +124,34 @@ Les utilisateurs habilités peuvent :
 
 La terminaison est bloquée si un contrôle obligatoire n'est pas renseigné ou si un point d'arrêt bloquant reste ouvert. Les signatures et la validation finale arrivent au lot 5.
 
+## Qualité et sécurité (lot 4)
+
+### Anomalies
+
+- Déclaration depuis une intervention, un contrôle non conforme ou un équipement.
+- Gravité, priorité, responsable et échéance.
+- Prise en compte, traitement, résolution avec preuve, validation et clôture.
+- Une anomalie critique ne peut pas être clôturée sans validation explicite.
+
+### Actions correctives
+
+- Ajout d'une action corrective avec responsable et échéance.
+- Mise à jour : planifiée, en cours, réalisée, annulée.
+- Vérification par un rôle habilité.
+
+### Autorisations
+
+- Demande pour une opération sensible : neutralisation, inhibition, mise hors service, essai, remise en service.
+- Justification et mesures compensatoires obligatoires.
+- Approbation ou refus par un responsable habilité.
+- Remise en service avec preuve.
+
+### Points d'arrêt
+
+- Création d'un point d'arrêt bloquant.
+- Levée avec preuve obligatoire.
+- La clôture de l'intervention reste bloquée tant qu'un point d'arrêt n'est pas levé.
+
 ## Fiche intervention
 
 La fiche est en lecture seule dans le lot 0. Elle montre :

@@ -151,6 +151,18 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire manque ou si un point d'arrêt bloquant reste ouvert.
 - La validation finale et la clôture restent au lot 5.
 
+## Qualité et sécurité (lot 4)
+
+- Anomalie créée depuis une intervention, un contrôle non conforme ou un équipement.
+- Workflow : ouverte → prise en compte → action planifiée → en cours → résolue → validée → fermée.
+- Une anomalie critique ne peut être fermée qu'après résolution, preuve et validation par un rôle habilité.
+- La clôture d'une intervention ne modifie jamais les anomalies.
+- Actions correctives : planifiée, en cours, réalisée, vérifiée, annulée.
+- Autorisations : demande, approbation/refus, remise en service avec preuve.
+- Points d'arrêt : création, levée avec preuve, blocage de la clôture d'intervention.
+- Le registre `/authorizations` est filtré par périmètre de site.
+- Les permissions `anomaly:*`, `authorization:*`, `validation:perform` et `work_order:manage` sont vérifiées côté serveur.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.
@@ -165,7 +177,7 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 
 - **Unitaires** : permissions, rôles, parsing des filtres, validation des formulaires, procédures.
 - **Intégration** : PostgreSQL réel, migrations depuis zéro, contraintes, triggers, périmètre, accès direct, privilèges du rôle applicatif, stockage privé, immutabilité des étapes, génération de checklists.
-- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain et mesure.
+- **E2E** : connexion, dashboard, scoping technicien, scoping client, 403, redirection, échec de connexion, fiches client/site/équipement, QR, document privé, procédures publiées, génération de checklist, exécution terrain, mesure, anomalie critique, autorisations et points d'arrêt.
 - La base TEST est réinitialisée par `scripts/test-db-setup.ts` avant chaque campagne.
 
 ## Limites d'architecture du lot 0

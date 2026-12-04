@@ -11,6 +11,7 @@ import {
   FileText,
   LayoutDashboard,
   Settings,
+  ShieldCheck,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const icons: Record<NavigationIcon, LucideIcon> = {
   equipment: Boxes,
   clients: Building2,
   anomalies: TriangleAlert,
+  authorizations: ShieldCheck,
   procedures: BookOpenCheck,
   reports: FileText,
   stats: BarChart3,

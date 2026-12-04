@@ -1,19 +1,28 @@
-# Limites connues — Lots 0 à 3
+# Limites connues — Lots 0 à 4
 
 ## Périmètre fonctionnel
 
-Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos.
+Le lot 0 est une tranche verticale de pilotage. Le lot 1 ajoute la gestion du patrimoine et des documents. Le lot 2 ajoute le référentiel versionné et la génération de checklists. Le lot 3 ajoute l'exécution terrain, les mesures et les photos. Le lot 4 ajoute les anomalies, actions correctives, autorisations et points d'arrêt.
 
 Encore non développé :
 
-- Création d'anomalies depuis une intervention.
-- Actions correctives en écriture.
-- Autorisations et levée de points d'arrêt en écriture.
-- Signatures et validations en écriture.
+- Signatures et validations finales en écriture.
 - Génération et archivage PDF.
 - PWA, mode hors ligne, synchronisation et résolution de conflits.
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
+
+## Limites du lot 4
+
+- La déclaration d'anomalie depuis un contrôle non conforme est proposée par un lien, sans création automatique.
+- Une anomalie non critique peut être clôturée après résolution sans validation distincte ; seule la criticité impose la validation.
+- Les autorisations sont approuvées directement en statut actif ; il n'existe pas encore de statut approuvé séparé avant activation.
+- La levée d'un point d'arrêt et la remise en service d'une autorisation sont deux actions distinctes, non automatiquement liées.
+- Les preuves sont des textes libres, sans pièce jointe dédiée.
+- Pas d'analyse de risque structurée, de matrice de criticité ou de règles de délégation.
+- Pas de notification automatique des responsables ou des approbateurs.
+- Pas de historique dédié par anomalie en dehors de l'audit global.
+- Les actions correctives ne sont pas encore liées à un plan de charge ou à une intervention corrective.
 
 ## Limites du lot 3
 

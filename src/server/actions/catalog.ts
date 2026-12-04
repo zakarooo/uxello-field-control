@@ -408,7 +408,9 @@ export async function createContactAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   requirePermission(actor, PERMISSIONS.CUSTOMER_MANAGE);
   const parsed = contactFormSchema.safeParse(formObject(formData));
-  const fallback = formData.get("returnTo") ? String(formData.get("returnTo")) : "/clients";
+  const rawReturnTo = String(formData.get("returnTo") ?? "/clients");
+  const fallback =
+    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/clients";
   if (!parsed.success) fail(fallback, firstError(parsed.error));
 
   const customer = await db

@@ -30,6 +30,7 @@ import {
 } from "@/components/ui";
 import {
   ANOMALY_STATUS_LABELS,
+  AUTHORIZATION_OPERATION_LABELS,
   WORK_ORDER_TYPE_LABELS,
   formatDate,
   formatDateTime,
@@ -42,9 +43,20 @@ import {
   addWorkOrderEquipmentAction,
   removeWorkOrderAssignmentAction,
 } from "@/server/actions/execution";
+import {
+  createStopPointAction,
+  decideAuthorizationAction,
+  releaseStopPointAction,
+  requestAuthorizationAction,
+  restoreAuthorizationAction,
+} from "@/server/actions/quality";
 import { can, requireActor } from "@/server/auth/actor";
 import { getEquipmentOptionsForSite, getOrganizationUsers } from "@/server/services/catalog";
 import { getWorkOrderDetail } from "@/server/services/portfolio";
+import {
+  getStopPointsForWorkOrder,
+  getWorkOrderAuthorizations,
+} from "@/server/services/quality";
 
 export const metadata: Metadata = {
   title: "Fiche intervention",
@@ -74,6 +86,7 @@ export default async function WorkOrderDetailPage({
   const canManageWorkOrder = can(actor, PERMISSIONS.WORK_ORDER_MANAGE);
   const canExecute =
     can(actor, PERMISSIONS.WORK_ORDER_EXECUTE) || canManageWorkOrder;
+  const canApproveAuthorization = can(actor, PERMISSIONS.AUTHORIZATION_APPROVE);
   const canManageChecklists =
     can(actor, PERMISSIONS.WORK_ORDER_MANAGE) || can(actor, PERMISSIONS.PROCEDURE_MANAGE);
   const [users, siteEquipment] = canManageWorkOrder
@@ -82,6 +95,10 @@ export default async function WorkOrderDetailPage({
         getEquipmentOptionsForSite(actor, workOrder.siteId),
       ])
     : [[], []];
+  const [authorizations, stopPointDetails] = await Promise.all([
+    getWorkOrderAuthorizations(actor, workOrder.id),
+    getStopPointsForWorkOrder(actor, workOrder.id),
+  ]);
   const blockingStopPoints = stopPoints.filter((point) => point.blocking && point.status !== "released");
   const openCriticalAnomalies = anomalies.filter(
     (anomaly) => anomaly.severity === "critical" && !["validated", "closed"].includes(anomaly.status),
@@ -358,8 +375,12 @@ export default async function WorkOrderDetailPage({
                   {anomalies.map((anomaly) => (
                     <li key={anomaly.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
                       <div className="min-w-0">
-                        <p className="font-mono text-[10px] font-bold text-muted">{anomaly.reference}</p>
-                        <p className="mt-0.5 text-sm font-semibold text-navy-950">{anomaly.title}</p>
+                        <Link href={`/anomalies/${anomaly.id}`} className="font-mono text-[10px] font-bold text-brand-700 hover:underline">
+                          {anomaly.reference}
+                        </Link>
+                        <Link href={`/anomalies/${anomaly.id}`} className="mt-0.5 block text-sm font-semibold text-navy-950 hover:underline">
+                          {anomaly.title}
+                        </Link>
                         <p className="mt-1 text-xs text-muted">
                           {labelFor(ANOMALY_STATUS_LABELS, anomaly.status)} · échéance{" "}
                           {formatDate(anomaly.dueDate)}
@@ -460,25 +481,144 @@ export default async function WorkOrderDetailPage({
           <Card>
             <CardHeader>
               <CardTitle description="Opérations sensibles et remises en service.">
-                Points d&apos;arrêt
+                Autorisations
               </CardTitle>
+              <Link href="/authorizations" className="text-[10px] font-bold text-brand-700 hover:underline">
+                Registre
+              </Link>
             </CardHeader>
             <CardContent className="pt-3">
-              {stopPoints.length === 0 ? (
-                <p className="text-sm text-muted">Aucun point d&apos;arrêt.</p>
+              {authorizations.length === 0 ? (
+                <p className="text-sm text-muted">Aucune autorisation demandée.</p>
               ) : (
                 <ul className="space-y-2">
-                  {stopPoints.map((point) => (
-                    <li key={point.id} className="rounded-lg border border-line px-3 py-2.5">
-                      <p className="text-sm font-semibold text-navy-950">{point.label}</p>
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <StatusBadge kind="stop-point" value={point.status} />
-                        {point.blocking ? <Badge tone="warning">Bloquant</Badge> : null}
+                  {authorizations.map((authorization) => (
+                    <li key={authorization.id} className="rounded-lg border border-line px-3 py-2.5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-navy-950">
+                            {labelFor(AUTHORIZATION_OPERATION_LABELS, authorization.operationType)}
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-muted">
+                            {authorization.equipmentRef ?? "Équipement non précisé"} · {authorization.requestedByName ?? "—"}
+                          </p>
+                        </div>
+                        <StatusBadge kind="authorization" value={authorization.status} />
                       </div>
+                      <p className="mt-1.5 text-xs leading-5 text-muted">{authorization.justification}</p>
+                      <p className="mt-1 text-[10px] text-muted">
+                        {formatDateTime(authorization.startsAt)} → {formatDateTime(authorization.endsAt)}
+                      </p>
+                      {canApproveAuthorization && authorization.status === "requested" ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <form action={decideAuthorizationAction}>
+                            <input type="hidden" name="authorizationId" value={authorization.id} />
+                            <input type="hidden" name="decision" value="approved" />
+                            <Button type="submit" size="sm">Approuver</Button>
+                          </form>
+                          <form action={decideAuthorizationAction}>
+                            <input type="hidden" name="authorizationId" value={authorization.id} />
+                            <input type="hidden" name="decision" value="rejected" />
+                            <Button type="submit" size="sm" variant="secondary">Refuser</Button>
+                          </form>
+                        </div>
+                      ) : null}
+                      {canApproveAuthorization && authorization.status === "active" ? (
+                        <form action={restoreAuthorizationAction} className="mt-2 space-y-1.5">
+                          <input type="hidden" name="authorizationId" value={authorization.id} />
+                          <input name="restorationProof" required placeholder="Preuve de remise en service *" className="h-8 w-full rounded-lg border border-line bg-white px-2 text-[11px]" />
+                          <Button type="submit" size="sm" variant="secondary">Remettre en service</Button>
+                        </form>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               )}
+
+              {canExecute || canManageWorkOrder ? (
+                <details className="mt-3 rounded-lg border border-line bg-navy-50/40 p-3">
+                  <summary className="cursor-pointer text-xs font-bold text-navy-900">Demander une autorisation</summary>
+                  <form action={requestAuthorizationAction} className="mt-3 space-y-2">
+                    <input type="hidden" name="workOrderId" value={workOrder.id} />
+                    <select name="operationType" required className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs">
+                      <option value="">Type d&apos;opération *</option>
+                      {Object.entries(AUTHORIZATION_OPERATION_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                    <select name="equipmentId" className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs">
+                      <option value="">Équipement (optionnel)</option>
+                      {siteEquipment.map((item) => (
+                        <option key={item.id} value={item.id}>{item.internalRef}</option>
+                      ))}
+                    </select>
+                    <textarea name="justification" required rows={2} placeholder="Justification *" className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-xs" />
+                    <textarea name="compensatingMeasures" required rows={2} placeholder="Mesures compensatoires *" className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-xs" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input name="startsAt" type="datetime-local" required className="h-9 rounded-lg border border-line bg-white px-2 text-[11px]" />
+                      <input name="endsAt" type="datetime-local" required className="h-9 rounded-lg border border-line bg-white px-2 text-[11px]" />
+                    </div>
+                    <Button type="submit" size="sm">Envoyer la demande</Button>
+                  </form>
+                </details>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle description="Levée obligatoire avant clôture.">
+                Points d&apos;arrêt
+              </CardTitle>
+              <Badge tone={blockingStopPoints.length > 0 ? "danger" : "neutral"}>
+                {blockingStopPoints.length}
+              </Badge>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {stopPointDetails.length === 0 ? (
+                <p className="text-sm text-muted">Aucun point d&apos;arrêt.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {stopPointDetails.map((point) => (
+                    <li key={point.id} className="rounded-lg border border-line px-3 py-2.5">
+                      <p className="text-sm font-semibold text-navy-950">{point.label}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <StatusBadge kind="stop-point" value={point.status} />
+                        {point.blocking ? <Badge tone="warning">Bloquant</Badge> : null}
+                      </div>
+                      {point.status === "released" ? (
+                        <p className="mt-1.5 text-[10px] leading-4 text-success-700">
+                          Levé par {point.releasedByName ?? "—"} le {formatDateTime(point.releasedAt)} — {point.proof}
+                        </p>
+                      ) : null}
+                      {point.status === "pending" && (canManageWorkOrder || canApproveAuthorization) ? (
+                        <form action={releaseStopPointAction} className="mt-2 flex flex-wrap gap-1.5">
+                          <input type="hidden" name="stopPointId" value={point.id} />
+                          <input type="hidden" name="workOrderId" value={workOrder.id} />
+                          <input name="proof" required placeholder="Preuve de levée *" className="h-8 min-w-40 flex-1 rounded-lg border border-line bg-white px-2 text-[11px]" />
+                          <Button type="submit" size="sm" variant="secondary">Lever</Button>
+                        </form>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {canManageWorkOrder ? (
+                <form action={createStopPointAction} className="mt-3 space-y-1.5 border-t border-line pt-3">
+                  <input type="hidden" name="workOrderId" value={workOrder.id} />
+                  <input name="label" required placeholder="Nouveau point d'arrêt *" className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs" />
+                  <select name="authorizationId" className="h-9 w-full rounded-lg border border-line bg-white px-2 text-xs">
+                    <option value="">Autorisation associée (optionnel)</option>
+                    {authorizations.map((authorization) => (
+                      <option key={authorization.id} value={authorization.id}>
+                        {labelFor(AUTHORIZATION_OPERATION_LABELS, authorization.operationType)}
+                      </option>
+                    ))}
+                  </select>
+                  <Button type="submit" size="sm" variant="secondary">Ajouter le point d&apos;arrêt</Button>
+                </form>
+              ) : null}
             </CardContent>
           </Card>
 

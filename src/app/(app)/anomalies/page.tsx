@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Flame, ShieldAlert, TriangleAlert } from "lucide-react";
 import { ListFilterBar } from "@/components/list-filter-bar";
 import {
@@ -9,6 +10,7 @@ import {
   CardTitle,
   EmptyState,
   InlineNotice,
+  LinkButton,
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
@@ -19,7 +21,8 @@ import {
   formatDate,
   formatDateTime,
 } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, requireActor } from "@/server/auth/actor";
 import { getAnomalyList, getSiteOptions } from "@/server/services/portfolio";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +64,14 @@ export default async function AnomaliesPage({
         eyebrow="Qualité et sécurité"
         title="Anomalies"
         description="Registre des anomalies détectées dans votre périmètre. Une anomalie critique exige une résolution prouvée et validée."
-        actions={<Badge tone="neutral">{anomalies.length} anomalie(s)</Badge>}
+        actions={
+          <>
+            <Badge tone="neutral">{anomalies.length} anomalie(s)</Badge>
+            {can(actor, PERMISSIONS.ANOMALY_CREATE) || can(actor, PERMISSIONS.ANOMALY_MANAGE) ? (
+              <LinkButton href="/anomalies/new">Nouvelle anomalie</LinkButton>
+            ) : null}
+          </>
+        }
       />
 
       <div className="mb-6">
@@ -171,10 +181,16 @@ export default async function AnomaliesPage({
                         anomaly.severity === "critical" && "bg-danger-50/40",
                       )}
                     >
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-bold text-navy-950">
-                        {anomaly.reference}
+                      <td className="whitespace-nowrap px-5 py-3">
+                        <Link href={`/anomalies/${anomaly.id}`} className="font-mono text-xs font-bold text-brand-700 hover:underline">
+                          {anomaly.reference}
+                        </Link>
                       </td>
-                      <td className="px-5 py-3 font-semibold text-navy-950">{anomaly.title}</td>
+                      <td className="px-5 py-3">
+                        <Link href={`/anomalies/${anomaly.id}`} className="font-semibold text-navy-950 hover:underline">
+                          {anomaly.title}
+                        </Link>
+                      </td>
                       <td className="whitespace-nowrap px-5 py-3 font-mono text-[11px] text-muted">
                         {anomaly.equipmentRef}
                       </td>

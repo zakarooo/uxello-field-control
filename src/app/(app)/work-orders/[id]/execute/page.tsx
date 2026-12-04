@@ -85,6 +85,8 @@ export default async function WorkOrderExecutionPage({
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
   const canExecute =
     can(actor, PERMISSIONS.WORK_ORDER_EXECUTE) || can(actor, PERMISSIONS.WORK_ORDER_MANAGE);
+  const canCreateAnomaly =
+    can(actor, PERMISSIONS.ANOMALY_CREATE) || can(actor, PERMISSIONS.ANOMALY_MANAGE);
   const editable = workspace.workOrder.status === "in_progress" && canExecute;
   const blockingStopPoints = workspace.stopPoints.filter(
     (point) => point.blocking && point.status !== "released",
@@ -255,6 +257,18 @@ export default async function WorkOrderExecutionPage({
                           </span>
                           {item.response.justification ? <span>Justification : {item.response.justification}</span> : null}
                           {item.response.comment ? <span>Commentaire : {item.response.comment}</span> : null}
+                        </div>
+                      ) : null}
+
+                      {item.response?.result === "non_conforme" && canCreateAnomaly && checklist.equipmentId ? (
+                        <div className="mt-2">
+                          <Link
+                            href={`/anomalies/new?workOrder=${workspace.workOrder.id}&equipment=${checklist.equipmentId}&response=${item.response.id}&title=${encodeURIComponent(`Non-conformité : ${item.label}`)}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-bold text-danger-700 hover:bg-danger-100"
+                          >
+                            <ShieldAlert className="size-3.5" aria-hidden="true" />
+                            Déclarer une anomalie
+                          </Link>
                         </div>
                       ) : null}
 

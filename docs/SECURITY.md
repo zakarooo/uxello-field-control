@@ -62,6 +62,17 @@
 - Les photos d'exécution sont accessibles si la réponse appartient à une intervention du périmètre de l'utilisateur.
 - Les étapes et documents d'une version publiée ou archivée sont protégés par des triggers PostgreSQL.
 
+### Qualité, autorisations et points d'arrêt
+
+- Déclaration d'anomalie contrôlée par `anomaly:create` ou `anomaly:manage` et par le périmètre du site.
+- Résolution et clôture contrôlées par `anomaly:manage` ou `work_order:manage`.
+- Validation de résolution contrôlée par `validation:perform`.
+- Une anomalie critique ne peut être clôturée qu'au statut validé.
+- Demande d'autorisation contrôlée par `work_order:execute` ou `work_order:manage`.
+- Approbation et remise en service contrôlées par `authorization:approve`.
+- Levée d'un point d'arrêt contrôlée par `work_order:manage` ou `authorization:approve`, avec preuve obligatoire.
+- Le registre des autorisations est filtré par site.
+
 ### Requêtes et rendu
 
 - Drizzle ORM avec requêtes paramétrées.

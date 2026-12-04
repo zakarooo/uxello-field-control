@@ -10,6 +10,7 @@ export type NavigationIcon =
   | "equipment"
   | "clients"
   | "anomalies"
+  | "authorizations"
   | "procedures"
   | "reports"
   | "stats"
@@ -85,6 +86,13 @@ const SECTIONS: NavigationSection[] = [
         shortLabel: "Anomalies",
         icon: "anomalies",
         required: [PERMISSIONS.ANOMALY_READ],
+      },
+      {
+        href: "/authorizations",
+        label: "Autorisations",
+        shortLabel: "Autorisations",
+        icon: "authorizations",
+        required: [PERMISSIONS.AUTHORIZATION_READ],
       },
     ],
   },
