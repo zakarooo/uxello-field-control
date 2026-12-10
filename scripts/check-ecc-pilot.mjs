@@ -5,11 +5,26 @@ const root = process.cwd();
 const opencode = path.join(root, ".opencode");
 const failures = [];
 
-const agents = [
+const readOnlyAgents = [
   "uxello-reviewer",
   "uxello-security",
-  "uxello-tester",
   "uxello-database",
+  "uxello-architect",
+  "uxello-control-auditor",
+];
+const limitedWriteAgents = {
+  "uxello-tester": "tests/**",
+  "uxello-developer": "src/**",
+};
+const commands = [
+  "uxello-review",
+  "uxello-security",
+  "uxello-test-plan",
+  "uxello-db-review",
+  "uxello-design",
+  "uxello-control-audit",
+  "uxello-implement",
+  "uxello-write-tests",
 ];
 const skills = [
   "coding-standards",
@@ -22,51 +37,77 @@ const skills = [
   "database-migrations",
 ];
 
-for (const agent of agents) {
+function assert(condition, message) {
+  if (!condition) failures.push(message);
+}
+
+for (const agent of readOnlyAgents) {
   const file = path.join(opencode, "agents", `${agent}.md`);
-  if (!existsSync(file)) {
-    failures.push(`Agent manquant : ${agent}`);
-    continue;
-  }
+  assert(existsSync(file), `Agent manquant : ${agent}`);
+  if (!existsSync(file)) continue;
   const content = readFileSync(file, "utf8");
-  if (!content.includes("mode: subagent")) failures.push(`${agent} : mode subagent absent`);
-  if (!content.includes("edit: deny")) failures.push(`${agent} : edit non bloqué`);
-  if (!content.includes("webfetch: deny")) failures.push(`${agent} : webfetch non bloqué`);
-  if (!content.includes("task: deny")) failures.push(`${agent} : task non bloqué`);
+  assert(content.includes("mode: subagent"), `${agent} : mode subagent absent`);
+  assert(content.includes("edit: deny"), `${agent} : edit non bloqué`);
+  assert(content.includes("webfetch: deny"), `${agent} : webfetch non bloqué`);
+  assert(content.includes("task: deny"), `${agent} : task non bloqué`);
+}
+
+for (const [agent, allowedPath] of Object.entries(limitedWriteAgents)) {
+  const file = path.join(opencode, "agents", `${agent}.md`);
+  assert(existsSync(file), `Agent manquant : ${agent}`);
+  if (!existsSync(file)) continue;
+  const content = readFileSync(file, "utf8");
+  assert(content.includes("mode: subagent"), `${agent} : mode subagent absent`);
+  assert(content.includes('"*": deny'), `${agent} : edit par défaut non bloqué`);
+  assert(content.includes(`"${allowedPath}": allow`), `${agent} : chemin ${allowedPath} non autorisé`);
+  assert(content.includes("webfetch: deny"), `${agent} : webfetch non bloqué`);
+  assert(content.includes("task: deny"), `${agent} : task non bloqué`);
+  assert(content.includes('"git push*": deny'), `${agent} : git push non bloqué`);
+  assert(content.includes('"git commit*": deny'), `${agent} : git commit non bloqué`);
 }
 
 for (const skill of skills) {
-  const file = path.join(opencode, "skills", skill, "SKILL.md");
-  if (!existsSync(file)) failures.push(`Skill manquante : ${skill}`);
+  assert(
+    existsSync(path.join(opencode, "skills", skill, "SKILL.md")),
+    `Skill manquante : ${skill}`,
+  );
+}
+
+for (const command of commands) {
+  assert(
+    existsSync(path.join(opencode, "commands", `${command}.md`)),
+    `Commande manquante : ${command}`,
+  );
 }
 
 for (const forbidden of ["plugins", "plugin", "memory", "mcp"]) {
-  if (existsSync(path.join(opencode, forbidden))) {
-    failures.push(`Élément interdit en Phase 1 : .opencode/${forbidden}`);
-  }
+  assert(
+    !existsSync(path.join(opencode, forbidden)),
+    `Élément interdit : .opencode/${forbidden}`,
+  );
 }
 
 const vendor = path.join(opencode, "vendor", "ECC_SOURCE.md");
-if (!existsSync(vendor)) {
-  failures.push("Manifeste de vendorisation absent");
-} else {
+assert(existsSync(vendor), "Manifeste de vendorisation absent");
+if (existsSync(vendor)) {
   const content = readFileSync(vendor, "utf8");
-  if (!content.includes("4adeee6732a12d1540f49a4d50a38ce8c97f9a53")) {
-    failures.push("Commit ECC épinglé absent du manifeste");
-  }
+  assert(
+    content.includes("4adeee6732a12d1540f49a4d50a38ce8c97f9a53"),
+    "Commit ECC épinglé absent du manifeste",
+  );
 }
 
-if (!existsSync(path.join(opencode, "opencode.json"))) {
-  failures.push("Configuration .opencode/opencode.json absente");
-}
+assert(existsSync(path.join(opencode, "opencode.json")), "Configuration .opencode/opencode.json absente");
 
 if (failures.length > 0) {
-  console.error("ECC Phase 1 : ÉCHEC");
+  console.error("ECC Phase 2 : ÉCHEC");
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
 
-console.log("ECC Phase 1 : OK");
-console.log(`- ${agents.length} agents lecture seule`);
+console.log("ECC Phase 2 : OK");
+console.log(`- ${readOnlyAgents.length} agents lecture seule`);
+console.log(`- ${Object.keys(limitedWriteAgents).length} agents à écriture limitée`);
 console.log(`- ${skills.length} skills vendorisées`);
+console.log(`- ${commands.length} commandes`);
 console.log("- aucun plugin, hook, mémoire ou MCP");
