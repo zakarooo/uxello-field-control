@@ -41,3 +41,9 @@ AGENTS.md
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Runtime local OpenCode
+.opencode/node_modules/
+.opencode/package.json
+.opencode/package-lock.json
+.opencode/.gitignore

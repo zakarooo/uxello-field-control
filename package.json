@@ -23,7 +23,8 @@
     "test:unit": "vitest run",
     "test:integration": "tsx scripts/test-db-setup.ts && vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
-    "verify": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e"
+    "check:ecc": "node scripts/check-ecc-pilot.mjs",
+    "verify": "npm run check:ecc && npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "better-auth": "1.7.29",

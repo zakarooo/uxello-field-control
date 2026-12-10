@@ -155,6 +155,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Rapport de livraison lot 4](docs/LOT_4_REPORT.md)
 - [Rapport de livraison lot 4.5](docs/LOT_4_5_REPORT.md)
 - [Rapport de livraison lot 5](docs/LOT_5_REPORT.md)
+- [Pilote ECC — Phase 1](docs/ECC_PILOT_PHASE1.md)
 
 ## Avertissements
 
