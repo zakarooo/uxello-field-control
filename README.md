@@ -158,6 +158,8 @@ Les comptes et données sont **entièrement fictifs**.
 - [Pilote ECC — Phase 1](docs/ECC_PILOT_PHASE1.md)
 - [Pilote ECC — Phase 2](docs/ECC_PILOT_PHASE2.md)
 - [Pilote ECC — Phase 3](docs/ECC_PILOT_PHASE3.md)
+- [Pilote ECC — Phase 4](docs/ECC_PILOT_PHASE4.md)
+- [Scorecard ECC — Phase 4](docs/ECC_EVAL_SCORECARD.md)
 
 ## Avertissements
 

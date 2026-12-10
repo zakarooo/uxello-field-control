@@ -124,12 +124,12 @@ if (existsSync(vendor)) {
 assert(existsSync(path.join(opencode, "opencode.json")), "Configuration .opencode/opencode.json absente");
 
 if (failures.length > 0) {
-  console.error("ECC Phase 3 : ÉCHEC");
+  console.error("ECC config : ÉCHEC");
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
 
-console.log("ECC Phase 3 : OK");
+console.log("ECC config : OK");
 console.log(`- ${readOnlyAgents.length} agents lecture seule`);
 console.log(`- ${Object.keys(limitedWriteAgents).length} agents à écriture limitée`);
 console.log(`- ${skills.length} skills vendorisées`);

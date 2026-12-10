@@ -48,6 +48,13 @@ Les instructions communes sont dans `.opencode/instructions/UXELLO_GUARDRAILS.md
 - Aucune validation ou clôture métier par un agent.
 - Aucune invention de conformité réglementaire.
 
+## Évaluation
+
+La Phase 4 est une phase de mesure, pas d'extension des droits. Voir :
+
+- `docs/ECC_PILOT_PHASE4.md`
+- `docs/ECC_EVAL_SCORECARD.md`
+
 ## Retour arrière
 
 Supprimer `.opencode/` ou revenir au commit précédent. Aucun état global OpenCode n'est modifié.
