@@ -11,6 +11,8 @@ const readOnlyAgents = [
   "uxello-database",
   "uxello-architect",
   "uxello-control-auditor",
+  "uxello-qse",
+  "uxello-ssi-expert",
 ];
 const limitedWriteAgents = {
   "uxello-tester": "tests/**",
@@ -25,6 +27,8 @@ const commands = [
   "uxello-control-audit",
   "uxello-implement",
   "uxello-write-tests",
+  "uxello-qse",
+  "uxello-ssi-review",
 ];
 const skills = [
   "coding-standards",
@@ -80,6 +84,26 @@ for (const command of commands) {
   );
 }
 
+const qse = path.join(opencode, "agents", "uxello-qse.md");
+if (existsSync(qse)) {
+  const content = readFileSync(qse, "utf8");
+  assert(content.includes("Ne jamais valider"), "uxello-qse : garde-fou de validation absent");
+  assert(
+    content.includes("Ne jamais inventer une norme"),
+    "uxello-qse : garde-fou réglementaire absent",
+  );
+}
+
+const ssi = path.join(opencode, "agents", "uxello-ssi-expert.md");
+if (existsSync(ssi)) {
+  const content = readFileSync(ssi, "utf8");
+  assert(
+    content.includes("Ne jamais inventer une norme, un seuil, une périodicité"),
+    "uxello-ssi-expert : garde-fou métier absent",
+  );
+  assert(content.includes("non vérifié"), "uxello-ssi-expert : statut non vérifié absent");
+}
+
 for (const forbidden of ["plugins", "plugin", "memory", "mcp"]) {
   assert(
     !existsSync(path.join(opencode, forbidden)),
@@ -100,12 +124,12 @@ if (existsSync(vendor)) {
 assert(existsSync(path.join(opencode, "opencode.json")), "Configuration .opencode/opencode.json absente");
 
 if (failures.length > 0) {
-  console.error("ECC Phase 2 : ÉCHEC");
+  console.error("ECC Phase 3 : ÉCHEC");
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
 
-console.log("ECC Phase 2 : OK");
+console.log("ECC Phase 3 : OK");
 console.log(`- ${readOnlyAgents.length} agents lecture seule`);
 console.log(`- ${Object.keys(limitedWriteAgents).length} agents à écriture limitée`);
 console.log(`- ${skills.length} skills vendorisées`);

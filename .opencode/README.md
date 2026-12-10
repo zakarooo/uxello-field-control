@@ -11,6 +11,8 @@ Intégration **sélective** de skills ECC, sans plugin, sans hooks, sans mémoir
 | `uxello-database` | Revue PostgreSQL/Drizzle/migrations |
 | `uxello-architect` | Architecture, frontières, ADR |
 | `uxello-control-auditor` | Traçabilité, contrôles, preuves, validations |
+| `uxello-qse` | Workflows qualité, anomalies, preuves, validations |
+| `uxello-ssi-expert` | Logique métier SSI/sprinkler/désenfumage, sans invention réglementaire |
 
 ## Agents à écriture limitée
 
@@ -29,6 +31,8 @@ Intégration **sélective** de skills ECC, sans plugin, sans hooks, sans mémoir
 - `/uxello-control-audit`
 - `/uxello-implement`
 - `/uxello-write-tests`
+- `/uxello-qse`
+- `/uxello-ssi-review`
 
 ## Skills vendorisées
 
