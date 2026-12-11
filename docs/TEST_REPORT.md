@@ -199,7 +199,11 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
 - Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
 - Migration `0009_dusty_gressill.sql` (horodatage de validation d'anomalie, triggers signatures/validations/rapports) appliquée sur DEV et rejouée sur TEST.
-- Abstraction de stockage `local`/`s3` testée avec un client S3 mocké ; driver `s3` non testé contre un bucket réel.
+- Abstraction de stockage `local`/`s3` testée avec un client S3 mocké, puis contre le bucket Neon réel.
+- Bucket Neon `uxello-documents` créé et privé ; migration réelle **4/4** avec vérification SHA-256.
+- Vérification distante `storage:check` : **4/4**.
+- Aller-retour réel upload/lecture/head/suppression : **OK**.
+- E2E complet avec `STORAGE_DRIVER=s3` : **22 tests réussis**.
 - Script `storage:verify` exécuté en dry-run sur DEMO : 4 objets vérifiés, 0 échec (dont artefacts E2E).
 - Validation d'environnement : `s3` exige bucket et identifiants ; stockage local refusé sur Vercel.
 - Sonde `GET /api/health` et en-têtes de sécurité vérifiés en E2E.

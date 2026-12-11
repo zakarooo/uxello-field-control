@@ -10,7 +10,7 @@ test.describe("exploitation", () => {
     };
     expect(body.status).toBe("ok");
     expect(body.checks.database).toBe("ok");
-    expect(body.checks.storage).toBe("local");
+    expect(["local", "s3"]).toContain(body.checks.storage);
     expect(response.headers()["cache-control"]).toBe("no-store");
   });
 

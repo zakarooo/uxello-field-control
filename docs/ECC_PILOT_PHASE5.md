@@ -86,11 +86,12 @@ Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
 - Autorisation documentaire centralisée dans `src/server/services/documents.ts`.
 - Permissions métier et périmètre intervention vérifiés pour chaque type de document.
 - Rapports PDF filtrés par périmètre intervention.
-- Abstraction de stockage `local`/`s3` avec driver S3-compatible non activé.
-- Fournisseur choisi : **Neon Object Storage**, budget maximal **20 $US/mois**.
-- Prérequis : nouveau projet Neon en **`us-east-2`**, bucket déclaré dans `neon.ts`, `neon deploy`, `neon env pull`.
-- Script de migration `storage:verify` / `storage:migrate`, dry-run validé sur 4 objets DEMO.
-- Vérification distante en lecture seule `storage:check`.
+- Abstraction de stockage `local`/`s3` avec driver S3-compatible activé et testé.
+- Fournisseur retenu : **Neon Object Storage**, budget maximal **20 $US/mois**.
+- Bucket privé `uxello-documents` créé sur le projet `uxello-field-control`, branche `br-ancient-haze-bgljb2wn`, région `aws-eu-central-1`.
+- Migration réelle : **4 objets copiés, 0 échec**, originaux conservés.
+- Vérification distante `storage:check` : **4/4** ; aller-retour réel upload/lecture/suppression : **OK**.
+- Suite E2E complète avec `STORAGE_DRIVER=s3` : **22 tests réussis**.
 - Validation stricte de l'environnement, refus du stockage local sur Vercel.
 - En-têtes de sécurité HTTP et sonde `GET /api/health`.
 - Runbook de production : `docs/PRODUCTION_READINESS.md`.
@@ -100,5 +101,5 @@ Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
 ## Décision
 
 - **GO** pour conserver les agents en lecture seule.
-- **GO** pour le code P0 et les tests locaux.
-- **NO GO** pour la production, le déploiement Vercel, l'élargissement des droits d'écriture ou une validation métier automatisée tant que le bucket externe, la migration des fichiers et les tests de concurrence ne sont pas traités.
+- **GO** pour le code P0, les tests locaux, le stockage objet Neon et la migration réelle.
+- **NO GO** pour le déploiement public tant que les variables Vercel, les tests de fumée, la sauvegarde/restauration et les tests de concurrence ne sont pas traités.

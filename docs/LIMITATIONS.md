@@ -99,6 +99,7 @@ Encore non développé :
 ## Environnement
 
 - Le cluster PostgreSQL isolé est prévu pour le développement et la démonstration locale, pas pour la production.
+- Le stockage objet a été validé contre le bucket Neon `uxello-documents` (upload, lecture, suppression, migration).
 - Le port 55432 et les identifiants générés sont locaux.
 - Les tests E2E s'exécutent sur Chromium uniquement pour limiter l'empreinte disque/RAM.
 - `npm audit` signale 4 vulnérabilités modérées dans l'outillage de développement (`drizzle-kit` → `esbuild`). Elles ne concernent pas le runtime de production mais doivent être suivies lors des mises à jour.
