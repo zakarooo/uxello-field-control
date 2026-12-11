@@ -450,7 +450,7 @@ export async function respondChecklistItemAction(formData: FormData): Promise<vo
     const suffix = phaseBlockers.length > 3 ? ` et ${phaseBlockers.length - 3} autre(s)` : "";
     fail(
       path,
-      `Complétez d'abord les phases de préparation et de mise en sécurité : ${details}${suffix}.`,
+      `Complétez d'abord les phases amont obligatoires : ${details}${suffix}.`,
     );
   }
 
