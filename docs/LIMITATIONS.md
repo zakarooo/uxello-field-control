@@ -102,7 +102,7 @@ Encore non développé :
 - Le stockage objet a été validé contre le bucket Neon `uxello-documents` (upload, lecture, suppression, migration).
 - Le port 55432 et les identifiants générés sont locaux.
 - Les tests E2E s'exécutent sur Chromium uniquement pour limiter l'empreinte disque/RAM.
-- `npm audit` signale 4 vulnérabilités modérées dans l'outillage de développement (`drizzle-kit` → `esbuild`). Elles ne concernent pas le runtime de production mais doivent être suivies lors des mises à jour.
+- `npm audit --omit=dev` signale 4 vulnérabilités modérées transitives (`better-auth` → `drizzle-kit` → `esbuild`). Elles concernent l'outillage de développement, pas le runtime Next, mais doivent être suivies lors des mises à jour.
 - Next.js 16 et Tailwind 4 sont récents ; les versions sont épinglées et le build est vérifié à chaque lot.
 
 ## Accessibilité et responsive

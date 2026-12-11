@@ -108,6 +108,35 @@ Résultat : **22 tests réussis**.
 
 Ne jamais committer de secret. Les clés exposées doivent être révoquées et remplacées.
 
+## 3 bis. Checklist Vercel
+
+À exécuter par une personne autorisée :
+
+1. Importer le dépôt dans Vercel, framework **Next.js**, Node **22.x**.
+2. Install command : `npm ci`.
+3. Build command : `npm run build` (ne pas utiliser `npm run verify` : les E2E nécessitent Chromium et une base accessible).
+4. Renseigner les variables suivantes dans Vercel :
+
+| Variable | Valeur |
+|---|---|
+| `DATABASE_URL` | URL **pooled** Neon de la branche `production` |
+| `BETTER_AUTH_SECRET` | Secret ≥ 32 caractères, différent du local |
+| `BETTER_AUTH_URL` | URL publique finale, en HTTPS |
+| `STORAGE_DRIVER` | `s3` |
+| `S3_BUCKET` | `uxello-documents` |
+| `AWS_ACCESS_KEY_ID` | Valeur injectée par Neon |
+| `AWS_SECRET_ACCESS_KEY` | Valeur injectée par Neon |
+| `AWS_ENDPOINT_URL_S3` | Valeur injectée par Neon |
+| `AWS_REGION` | `eu-central-1` |
+| `S3_FORCE_PATH_STYLE` | `true` (ou laisser l'auto-détection) |
+
+5. Déployer une préproduction.
+6. Vérifier `GET /api/health` : `200`, `database: ok`, `storage: s3`.
+7. Si le domaine change, mettre à jour `BETTER_AUTH_URL` puis redéployer.
+8. Exécuter les tests de fumée de la section 6.
+
+Ne jamais mettre `DATABASE_URL_UNPOOLED` dans le runtime Vercel : elle est réservée aux migrations.
+
 ## 4. Séquence de mise en production
 
 À exécuter par une personne autorisée, jamais par un agent :
@@ -197,6 +226,7 @@ Les fichiers locaux ne sont jamais supprimés par la migration. Aucune opératio
 - ❌ Aucun antivirus sur les fichiers téléversés.
 - ❌ Absence de MFA/SSO.
 - Budget plafonné à **20 $US/mois** ; tout dépassement exige une nouvelle autorisation.
+- `npm audit --omit=dev` signale 4 vulnérabilités modérées transitives (`better-auth` → `drizzle-kit` → `esbuild`), outillage de développement non exposé par le runtime Next ; à suivre lors des mises à jour.
 
 ## 9. Décision
 
