@@ -27,7 +27,7 @@ import {
 import type { Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/actor";
 import { getVisibleSiteIds, getWorkOrderScopeCondition } from "@/server/auth/scope";
-import { writeAudit } from "@/server/audit";
+import { writeAuditTx } from "@/server/audit";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   conformityRate,
@@ -406,17 +406,33 @@ export async function generateWorkOrderReport(
     };
   }
 
-  const year = new Date().getFullYear();
-  const countRows = await db
-    .select({ count: sql<number>`count(*)::int` })
+  const existingReportRows = await db
+    .select({ reportNumber: reports.reportNumber })
     .from(reports)
     .where(
       and(
         eq(reports.organizationId, actor.organizationId),
-        sql`${reports.reportNumber} LIKE ${`RPT-${year}-%`}`,
+        eq(reports.workOrderId, workOrderId),
       ),
-    );
-  const reportNumber = `RPT-${year}-${String((countRows[0]?.count ?? 0) + 1).padStart(4, "0")}`;
+    )
+    .limit(1);
+
+  let reportNumber: string;
+  if (existingReportRows[0]) {
+    reportNumber = existingReportRows[0].reportNumber;
+  } else {
+    const year = new Date().getFullYear();
+    const countRows = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(reports)
+      .where(
+        and(
+          eq(reports.organizationId, actor.organizationId),
+          sql`${reports.reportNumber} LIKE ${`RPT-${year}-%`}`,
+        ),
+      );
+    reportNumber = `RPT-${year}-${String((countRows[0]?.count ?? 0) + 1).padStart(4, "0")}`;
+  }
   snapshot.reportNumber = reportNumber;
   snapshot.generatedAt = new Date().toISOString();
   snapshot.generatedByName = actor.name;
@@ -431,81 +447,85 @@ export async function generateWorkOrderReport(
   });
 
   try {
-    const existingRows = await db
-      .select({
-        id: reports.id,
-        currentVersion: reports.currentVersion,
-      })
-      .from(reports)
-      .where(
-        and(
-          eq(reports.organizationId, actor.organizationId),
-          eq(reports.workOrderId, workOrderId),
-        ),
-      )
-      .limit(1);
-
-    const now = new Date();
-    let reportId: string;
-    let versionNumber: number;
-
-    if (existingRows[0]) {
-      reportId = existingRows[0].id;
-      versionNumber = existingRows[0].currentVersion + 1;
-      await db
-        .update(reports)
-        .set({
-          status: "archived",
-          currentVersion: versionNumber,
-          archivedAt: now,
-          updatedAt: now,
+    const result = await db.transaction(async (tx) => {
+      const existingRows = await tx
+        .select({
+          id: reports.id,
+          currentVersion: reports.currentVersion,
         })
-        .where(eq(reports.id, reportId));
-    } else {
-      const [created] = await db
-        .insert(reports)
+        .from(reports)
+        .where(
+          and(
+            eq(reports.organizationId, actor.organizationId),
+            eq(reports.workOrderId, workOrderId),
+          ),
+        )
+        .limit(1);
+
+      const now = new Date();
+      let reportId: string;
+      let versionNumber: number;
+
+      if (existingRows[0]) {
+        reportId = existingRows[0].id;
+        versionNumber = existingRows[0].currentVersion + 1;
+        await tx
+          .update(reports)
+          .set({
+            status: "archived",
+            currentVersion: versionNumber,
+            archivedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(reports.id, reportId));
+      } else {
+        const [created] = await tx
+          .insert(reports)
+          .values({
+            organizationId: actor.organizationId,
+            workOrderId,
+            reportNumber,
+            status: "archived",
+            currentVersion: 1,
+            archivedAt: now,
+          })
+          .returning({ id: reports.id });
+        reportId = created.id;
+        versionNumber = 1;
+      }
+
+      const [version] = await tx
+        .insert(reportVersions)
         .values({
-          organizationId: actor.organizationId,
+          reportId,
+          versionNumber,
+          storageKey: stored.storageKey,
+          sha256: stored.sha256,
+          snapshot,
+          generatedBy: actor.userId,
+          generatedAt: now,
+          isArchived: true,
+        })
+        .returning({ id: reportVersions.id });
+
+      await writeAuditTx(tx, {
+        organizationId: actor.organizationId,
+        actorId: actor.userId,
+        action: "create",
+        entityType: "report_version",
+        entityId: version.id,
+        after: {
           workOrderId,
           reportNumber,
-          status: "archived",
-          currentVersion: 1,
-          archivedAt: now,
-        })
-        .returning({ id: reports.id });
-      reportId = created.id;
-      versionNumber = 1;
-    }
+          versionNumber,
+          sha256: stored.sha256,
+        },
+      });
 
-    const [version] = await db
-      .insert(reportVersions)
-      .values({
-        reportId,
-        versionNumber,
-        storageKey: stored.storageKey,
-        sha256: stored.sha256,
-        snapshot,
-        generatedBy: actor.userId,
-        generatedAt: now,
-        isArchived: true,
-      })
-      .returning({ id: reportVersions.id });
-
-    await writeAudit({
-      organizationId: actor.organizationId,
-      actorId: actor.userId,
-      action: "create",
-      entityType: "report_version",
-      entityId: version.id,
-      after: {
-        workOrderId,
-        reportNumber,
-        versionNumber,
-        sha256: stored.sha256,
-      },
+      return { reportId, versionId: version.id };
     });
 
-    return { ok: true, reportId, versionId: version.id, reportNumber };
+    return { ok: true, ...result, reportNumber };
   } catch (error) {
     await deleteDocument(stored.storageKey);
     return {

@@ -65,7 +65,7 @@ async function audit(
     entityType,
     entityId,
     after,
-  }).catch((error) => console.error("Audit exécution échoué", error));
+  });
 }
 
 async function loadWorkOrder(

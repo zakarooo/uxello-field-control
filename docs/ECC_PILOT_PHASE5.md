@@ -65,7 +65,7 @@ Migration `0009_dusty_gressill.sql` :
 | Vérification | Résultat |
 |---|---|
 | `npm run test:unit` | 7 fichiers, 39 tests réussis |
-| `npm run test:integration` | 6 fichiers, 36 tests réussis |
+| `npm run test:integration` | 6 fichiers, 37 tests réussis |
 | `npm run test:e2e` | 19 tests réussis |
 | `npm run build` | Compilation réussie, 40 routes |
 | `npm run verify` | Chaîne complète réussie |
@@ -73,8 +73,8 @@ Migration `0009_dusty_gressill.sql` :
 ## Constats encore ouverts
 
 - **Stockage local incompatible Vercel** : non corrigé, relève de la phase déploiement.
-- **Génération de rapport non atomique** : PDF stocké avant la transaction DB ; non corrigé.
-- **Audit best-effort sur certaines actions non critiques** : partiellement corrigé.
+- **Génération de rapport** : écriture DB désormais transactionnelle avec audit ; le fichier est stocké avant la transaction et supprimé si la transaction échoue.
+- **Audit non atomique sur certaines actions non critiques** : le catch silencieux a été retiré, mais l'audit reste séparé de la mutation.
 - **Tests des actions `create/resolve/validate/closeAnomalyAction`** : non ajoutés ; seuls les garde-fous DB et le blocage de clôture sont testés.
 - **`role_code` DEMO** : mécanisme appliqué mais règles DEMO non restrictives.
 - **Isolation objet par objet des documents/PDF** : non modifiée.
@@ -83,4 +83,4 @@ Migration `0009_dusty_gressill.sql` :
 
 - **GO** pour conserver les agents en lecture seule.
 - **GO** pour la suite des corrections ciblées.
-- **NO GO** pour la production, le déploiement Vercel, l'élargissement des droits d'écriture ou une validation métier automatisée tant que le stockage, l'atomicité des rapports et les tests d'actions ne sont pas traités.
+- **NO GO** pour la production, le déploiement Vercel, l'élargissement des droits d'écriture ou une validation métier automatisée tant que le stockage, les tests d'actions et l'isolation objet par objet ne sont pas traités.

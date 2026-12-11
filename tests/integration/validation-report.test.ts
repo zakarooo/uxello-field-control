@@ -235,6 +235,34 @@ describe("validation multi-niveaux et rapports", () => {
     await deleteDocument(versionRows[0].storageKey);
   });
 
+  it("conserve le numéro de rapport et crée une deuxième version", async () => {
+    const fixture = await createFixture("medium", "validated");
+    const actor = makeActor(fixture.organizationId, fixture.userId);
+
+    const first = await generateWorkOrderReport(actor, fixture.workOrderId);
+    const second = await generateWorkOrderReport(actor, fixture.workOrderId);
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(second.reportNumber).toBe(first.reportNumber);
+
+    const reportRows = await db
+      .select({ currentVersion: reports.currentVersion, reportNumber: reports.reportNumber })
+      .from(reports)
+      .where(eq(reports.workOrderId, fixture.workOrderId));
+    expect(reportRows).toHaveLength(1);
+    expect(reportRows[0].currentVersion).toBe(2);
+    expect(reportRows[0].reportNumber).toBe(first.reportNumber);
+
+    const versions = await db
+      .select({ storageKey: reportVersions.storageKey })
+      .from(reportVersions)
+      .innerJoin(reports, eq(reportVersions.reportId, reports.id))
+      .where(eq(reports.workOrderId, fixture.workOrderId));
+    expect(versions).toHaveLength(2);
+    await Promise.all(versions.map((version) => deleteDocument(version.storageKey)));
+  });
+
   it("refuse la génération d'un rapport avant validation", async () => {
     const fixture = await createFixture("medium", "pending_validation");
     const result = await generateWorkOrderReport(

@@ -59,7 +59,7 @@ async function audit(
     entityType,
     entityId,
     after,
-  }).catch((error) => console.error("Audit qualité échoué", error));
+  });
 }
 
 async function loadAnomaly(

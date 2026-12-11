@@ -10,7 +10,7 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
 | Tests unitaires | `npm run test:unit` | 7 fichiers, 39 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 6 fichiers, 36 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 6 fichiers, 37 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 40 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 19 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
@@ -77,7 +77,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 36 tests
+## Tests d'intégration — 37 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -98,11 +98,12 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Traçabilité d'une demande de fiche pour un équipement sans checklist.
 - Interdiction de deux anomalies liées à la même réponse de contrôle (index unique).
 
-### `tests/integration/validation-report.test.ts` — 4 tests
+### `tests/integration/validation-report.test.ts` — 5 tests
 
 - Initialisation d'un seul niveau pour une intervention non critique.
 - Initialisation de deux niveaux ordonnés pour une intervention critique.
 - Génération d'un PDF archivé, empreinté SHA-256 et immuable (trigger PostgreSQL).
+- Conservation du numéro de rapport et création d'une deuxième version.
 - Refus de génération avant validation.
 
 ### `tests/integration/remediation.test.ts` — 3 tests
