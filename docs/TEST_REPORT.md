@@ -9,18 +9,18 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 11 fichiers, 65 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 7 fichiers, 42 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 12 fichiers, 72 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 8 fichiers, 47 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 22 tests réussis sur Chromium | **CONFIRMÉ** |
-| E2E Neon | `npm run test:e2e:neon` | 22 tests réussis contre Neon Postgres 18 + Object Storage | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 24 tests réussis sur Chromium | **CONFIRMÉ** |
+| E2E Neon | `npm run test:e2e:neon` | 22 tests avant incrément 1 — à rejouer après migration Neon | **NON REJOUÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 65 tests
+## Tests unitaires — 72 tests
 
-### `tests/unit/permissions.test.ts` — 6 tests
+### `tests/unit/permissions.test.ts` — 7 tests
 
 - Unicité des codes de permission.
 - Aucune permission inconnue référencée par un rôle.
@@ -28,6 +28,16 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Le technicien possède `work_order:read_assigned` mais pas `read_all` ni `admin:manage`.
 - Le responsable client possède `work_order:read_site` mais pas la gestion.
 - Combinaisons `hasAnyPermission`.
+- Séparation rédaction / revue technique / revue QSE / publication.
+
+### `tests/unit/procedure-phases.test.ts` — 6 tests
+
+- Ordre des phases de préparation à la remise en service.
+- Non-régression des checklists historiques sans phase.
+- Blocage d'une phase aval tant que la préparation obligatoire n'est pas renseignée.
+- Cumul des phases amont et ignorance des phases aval.
+- Non-blocage d'un contrôle optionnel, déjà répondu ou ignoré.
+- Absence de blocage pour la phase de préparation.
 
 ### `tests/unit/filters.test.ts` — 8 tests
 
@@ -115,13 +125,22 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 42 tests
+## Tests d'intégration — 47 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
 - Génération depuis une procédure publiée puis idempotence.
 - Refus de modification des étapes d'une version publiée.
 - Signalement d'une génération sans procédure publiée applicable (aucune checklist créée, équipement listé comme manquant).
+
+### `tests/integration/procedure-modes.test.ts` — 5 tests
+
+- Snapshot de checklist avec phases, type d'étape et point d'arrêt.
+- Génération automatique d'un point d'arrêt bloquant sans doublon.
+- Blocage serveur de l'exécution tant que préparation et sécurité ne sont pas renseignées.
+- Non-blocage d'une phase de sécurité ignorée ou non obligatoire.
+- Immuabilité des nouvelles tables et des revues sur version publiée.
+- Version brouillon toujours modifiable.
 
 ### `tests/integration/intelligent-checklists.test.ts` — 10 tests
 
@@ -172,7 +191,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Suppression et cohérence des métadonnées.
 - Dispatch local via l'abstraction de stockage.
 
-## Tests E2E — 22 tests
+## Tests E2E — 24 tests
 
 - 2 tests d'exploitation :
   - sonde `GET /api/health` : base et stockage disponibles ;
@@ -185,6 +204,9 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - clôture refusée sans photo et signature obligatoires ;
   - demande de fiche manquante tracée sans sélection arbitraire de procédure.
 - 2 tests de référentiel et génération de checklist.
+- 2 tests de modes opératoires :
+  - brouillon Q-Fuel avec cadrage, phases, risques et mise en sécurité ;
+  - technicien en lecture seule, sans action de modification.
 - 2 tests de qualité, autorisations et points d'arrêt.
 - 3 tests de validation, signature et rapport :
   - approbation, signature simple, clôture et téléchargement d'un PDF réel ;
@@ -200,6 +222,10 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
 - Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
 - Migration `0009_dusty_gressill.sql` (horodatage de validation d'anomalie, triggers signatures/validations/rapports) appliquée sur DEV et rejouée sur TEST.
+- Migration `0010_early_avengers.sql` (domaines techniques, phases, risques, sécurité, ressources, revues) appliquée sur DEV et rejouée sur TEST.
+- Migration `0011_procedure_modes_guards.sql` (immuabilité des nouvelles tables) appliquée sur DEV et rejouée sur TEST.
+- Incrément 1 des modes opératoires : **72 tests unitaires, 47 tests d'intégration, 24 tests E2E, build 41 routes**.
+- La branche Neon de production n'a **pas** été migrée pendant l'incrément 1.
 - Abstraction de stockage `local`/`s3` testée avec un client S3 mocké, puis contre le bucket Neon réel.
 - Bucket Neon `uxello-documents` créé et privé ; migration réelle **4/4** avec vérification SHA-256.
 - Vérification distante `storage:check` : **4/4**.

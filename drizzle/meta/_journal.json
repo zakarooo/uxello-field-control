@@ -71,6 +71,20 @@
       "when": 1796985270160,
       "tag": "0009_dusty_gressill",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797025600749,
+      "tag": "0010_early_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797025614169,
+      "tag": "0011_procedure_modes_guards",
+      "breakpoints": true
     }
   ]
 }

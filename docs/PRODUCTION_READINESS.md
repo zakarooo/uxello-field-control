@@ -63,7 +63,8 @@ Le nom du bucket reste à fournir via `S3_BUCKET` ou `NEON_BUCKET`.
 - Version : PostgreSQL **18.7**.
 - Migrations Drizzle : **50 tables**, **8 triggers**.
 - Données : **DEMO fictives** (14 interventions, 6 anomalies).
-- Variables : `DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env.production.local` (ignoré par Git).
+- Variables : `DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env.neon.local` (ignoré par Git).
+- Next.js charge automatiquement `.env.production.local` en mode production : ce nom ne doit pas contenir les secrets Neon locaux. Les scripts utilisent explicitement `.env.neon.local`.
 
 Commandes de migration et de seed :
 

@@ -25,6 +25,10 @@ import {
   membershipRoles,
   organizations,
   permissions,
+  procedurePhases,
+  procedureResources,
+  procedureRisks,
+  procedureSafetyMeasures,
   procedureSteps,
   procedureVersions,
   procedures,
@@ -34,6 +38,7 @@ import {
   signatures,
   sites,
   stopPoints,
+  technicalDomains,
   userSiteAssignments,
   users,
   validationRules,
@@ -166,15 +171,32 @@ const ZONES = [
   { id: uuid(44), building: BUILDINGS[4].id, name: "Quai de chargement (fictif)", code: "Z-QUAI", type: "logistique" },
 ] as const;
 
+const TECHNICAL_DOMAINS = [
+  { id: uuid(120), code: "ssi", label: "Système de sécurité incendie (SSI)", position: 1 },
+  { id: uuid(121), code: "sdi", label: "Système de détection incendie (SDI)", position: 2 },
+  { id: uuid(122), code: "cmsi", label: "Centralisateur de mise en sécurité incendie (CMSI)", position: 3 },
+  { id: uuid(123), code: "desenfumage", label: "Désenfumage", position: 4 },
+  { id: uuid(124), code: "pcf", label: "Portes coupe-feu", position: 5 },
+  { id: uuid(125), code: "das", label: "Dispositifs actionnés de sécurité (DAS)", position: 6 },
+  { id: uuid(126), code: "extinction_auto", label: "Extinction automatique", position: 7 },
+  { id: uuid(127), code: "arrosage", label: "Systèmes d'arrosage", position: 8 },
+  { id: uuid(128), code: "co2", label: "Installations CO₂ / gaz", position: 9 },
+  { id: uuid(129), code: "baes", label: "BAES et éclairage de sécurité", position: 10 },
+  { id: uuid(130), code: "alarme", label: "Alarmes et évacuation", position: 11 },
+  { id: uuid(131), code: "alimentation", label: "Alimentations électriques et disjoncteurs", position: 12 },
+  { id: uuid(132), code: "automatisme", label: "Automatismes et commandes", position: 13 },
+  { id: uuid(133), code: "moyens_secours", label: "Moyens de secours", position: 14 },
+] as const;
+
 const CATEGORIES = [
-  { id: uuid(50), name: "Système de sécurité incendie", code: "SSI", family: "Systèmes de sécurité incendie" },
-  { id: uuid(51), name: "Sprinkler", code: "SPRINKLER", family: "Sprinkler et extinction automatique" },
-  { id: uuid(52), name: "Désenfumage", code: "DESENFUMAGE", family: "Désenfumage" },
-  { id: uuid(53), name: "Portes et clapets coupe-feu", code: "PCF", family: "Portes coupe-feu et DAS" },
-  { id: uuid(54), name: "RIA / PIA", code: "RIA", family: "Moyens de secours et équipements" },
-  { id: uuid(55), name: "BAES / éclairage de sécurité", code: "BAES", family: "Moyens de secours et équipements" },
-  { id: uuid(56), name: "Extinction automatique à gaz", code: "GAZ", family: "Sprinkler et extinction automatique" },
-  { id: uuid(57), name: "Extincteurs", code: "EXTINCTEUR", family: "Moyens de secours et équipements" },
+  { id: uuid(50), name: "Système de sécurité incendie", code: "SSI", family: "Systèmes de sécurité incendie", domain: "ssi" },
+  { id: uuid(51), name: "Sprinkler", code: "SPRINKLER", family: "Sprinkler et extinction automatique", domain: "arrosage" },
+  { id: uuid(52), name: "Désenfumage", code: "DESENFUMAGE", family: "Désenfumage", domain: "desenfumage" },
+  { id: uuid(53), name: "Portes et clapets coupe-feu", code: "PCF", family: "Portes coupe-feu et DAS", domain: "pcf" },
+  { id: uuid(54), name: "RIA / PIA", code: "RIA", family: "Moyens de secours et équipements", domain: "moyens_secours" },
+  { id: uuid(55), name: "BAES / éclairage de sécurité", code: "BAES", family: "Moyens de secours et équipements", domain: "baes" },
+  { id: uuid(56), name: "Extinction automatique à gaz", code: "GAZ", family: "Sprinkler et extinction automatique", domain: "co2" },
+  { id: uuid(57), name: "Extincteurs", code: "EXTINCTEUR", family: "Moyens de secours et équipements", domain: "moyens_secours" },
 ] as const;
 
 const EQUIPMENT = [
@@ -195,10 +217,13 @@ const EQUIPMENT = [
 ] as const;
 
 const PROCEDURES = [
-  { id: uuid(80), category: CATEGORIES[1].id, ref: "PROC-SPR-001", title: "Contrôle périodique d'un poste de contrôle sprinkler (exemple fictif)", type: "periodic_inspection" as const, version: 3, date: dateOffset(-120) },
-  { id: uuid(81), category: CATEGORIES[2].id, ref: "PROC-DES-001", title: "Essai fonctionnel d'un coffret de désenfumage (exemple fictif)", type: "preventive" as const, version: 2, date: dateOffset(-90) },
-  { id: uuid(82), category: CATEGORIES[0].id, ref: "PROC-SSI-001", title: "Essai fonctionnel d'une installation SSI (exemple fictif)", type: "preventive" as const, version: 4, date: dateOffset(-60) },
+  { id: uuid(80), category: CATEGORIES[1].id, domain: "arrosage", ref: "PROC-SPR-001", title: "Contrôle périodique d'un poste de contrôle sprinkler (exemple fictif)", type: "periodic_inspection" as const, version: 3, date: dateOffset(-120) },
+  { id: uuid(81), category: CATEGORIES[2].id, domain: "desenfumage", ref: "PROC-DES-001", title: "Essai fonctionnel d'un coffret de désenfumage (exemple fictif)", type: "preventive" as const, version: 2, date: dateOffset(-90) },
+  { id: uuid(82), category: CATEGORIES[0].id, domain: "ssi", ref: "PROC-SSI-001", title: "Essai fonctionnel d'une installation SSI (exemple fictif)", type: "preventive" as const, version: 4, date: dateOffset(-60) },
+  { id: uuid(83), category: CATEGORIES[1].id, domain: "arrosage", ref: "PROC-SPR-QFUEL-001", title: "Maintenance d'un système d'arrosage Q-Fuel (exemple fictif à valider)", type: "preventive" as const, version: 1, date: null },
 ] as const;
+
+const QFUEL_VERSION_ID = uuid(503);
 
 const WORK_ORDERS = [
   { id: uuid(100), customer: CUSTOMERS[0].id, site: SITES[0].id, bu: BU_NORD_ID, ref: "WO-2026-0001", type: "preventive" as const, status: "in_progress" as const, priority: "high" as const, title: "Maintenance préventive du réseau sprinkler", scheduled: dateOffset(-2), responsible: USER_IDS.worksSupervisor, procedure: 0 },
@@ -260,13 +285,24 @@ async function seed() {
     await db.execute(sql`ALTER TABLE procedure_versions DISABLE TRIGGER procedure_versions_no_delete`);
     await db.execute(sql`ALTER TABLE procedure_steps DISABLE TRIGGER procedure_steps_immutability`);
     await db.execute(sql`ALTER TABLE procedure_documents DISABLE TRIGGER procedure_documents_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_phases DISABLE TRIGGER procedure_phases_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_risks DISABLE TRIGGER procedure_risks_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_safety_measures DISABLE TRIGGER procedure_safety_measures_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_resources DISABLE TRIGGER procedure_resources_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_reviews DISABLE TRIGGER procedure_reviews_immutability`);
     try {
       await db.delete(procedures).where(eq(procedures.organizationId, orgId));
     } finally {
       await db.execute(sql`ALTER TABLE procedure_versions ENABLE TRIGGER procedure_versions_no_delete`);
       await db.execute(sql`ALTER TABLE procedure_steps ENABLE TRIGGER procedure_steps_immutability`);
       await db.execute(sql`ALTER TABLE procedure_documents ENABLE TRIGGER procedure_documents_immutability`);
+      await db.execute(sql`ALTER TABLE procedure_phases ENABLE TRIGGER procedure_phases_immutability`);
+      await db.execute(sql`ALTER TABLE procedure_risks ENABLE TRIGGER procedure_risks_immutability`);
+      await db.execute(sql`ALTER TABLE procedure_safety_measures ENABLE TRIGGER procedure_safety_measures_immutability`);
+      await db.execute(sql`ALTER TABLE procedure_resources ENABLE TRIGGER procedure_resources_immutability`);
+      await db.execute(sql`ALTER TABLE procedure_reviews ENABLE TRIGGER procedure_reviews_immutability`);
     }
+    await db.delete(technicalDomains).where(eq(technicalDomains.organizationId, orgId));
     await db.delete(customers).where(eq(customers.organizationId, orgId));
     await db.delete(organizations).where(eq(organizations.id, orgId));
   }
@@ -458,10 +494,22 @@ async function seed() {
     { customerId: CUSTOMERS[2].id, siteId: SITES[3].id, firstName: "Sonia", lastName: "Klein", role: "Responsable HSE", email: "sonia.klein@ardennes.fictif", phone: "01 00 00 00 13", isPrimary: true },
   ]);
 
+  const technicalDomainIds = new Map(TECHNICAL_DOMAINS.map((domain) => [domain.code, domain.id]));
+  await db.insert(technicalDomains).values(
+    TECHNICAL_DOMAINS.map((domain) => ({
+      id: domain.id,
+      organizationId: ORG_ID,
+      code: domain.code,
+      label: domain.label,
+      position: domain.position,
+    })),
+  );
+
   await db.insert(equipmentCategories).values(
     CATEGORIES.map((category) => ({
       id: category.id,
       organizationId: ORG_ID,
+      technicalDomainId: technicalDomainIds.get(category.domain) ?? null,
       name: category.name,
       code: category.code,
       family: category.family,
@@ -493,9 +541,10 @@ async function seed() {
       organizationId: ORG_ID,
       reference: procedure.ref,
       title: procedure.title,
+      technicalDomainId: technicalDomainIds.get(procedure.domain) ?? null,
       equipmentCategoryId: procedure.category,
       interventionType: procedure.type,
-      status: "published" as const,
+      status: procedure.ref === "PROC-SPR-QFUEL-001" ? ("draft" as const) : ("published" as const),
       createdBy: USER_IDS.qse,
     })),
   );
@@ -504,6 +553,7 @@ async function seed() {
   const procedureVersionValues = PROCEDURES.map((procedure, index) => {
     const id = uuid(500 + index);
     procedureVersionIds.set(index, id);
+    const isQFuel = procedure.ref === "PROC-SPR-QFUEL-001";
     return {
       id,
       procedureId: procedure.id,
@@ -512,10 +562,137 @@ async function seed() {
       applicationDate: procedure.date,
       authorId: USER_IDS.qse,
       validatorId: USER_IDS.director,
-      summary: "Exemple fictif – validation métier requise. Les critères et seuils doivent être validés par un expert compétent.",
+      summary: isQFuel
+        ? "Exemple fictif en brouillon. Aucune séquence de neutralisation universelle n'est fournie."
+        : "Exemple fictif – validation métier requise. Les critères et seuils doivent être validés par un expert compétent.",
+      ...(isQFuel
+        ? {
+            objective:
+              "Maintenance d'un système d'arrosage Q-Fuel. Objectif et critères à définir par l'expert du site.",
+            scope:
+              "Périmètre limité à l'installation décrite par la documentation technique du site. Aucune valeur générique n'est fournie.",
+            installationType: "Q-Fuel (exemple fictif)",
+            prerequisites:
+              "Autorisation d'intervention, documentation technique à jour, coordination avec l'exploitant et compétences définies par le site.",
+            safetyConditions:
+              "Toute neutralisation d'une fonction de sécurité doit être encadrée par une procédure autorisée, une compensation adaptée et une traçabilité. Ne jamais supposer qu'une fonction est neutralisée après une simple désactivation.",
+            returnToServiceConditions:
+              "Remise en service vérifiée selon la procédure autorisée du site, avec preuve et information de l'exploitant.",
+            anomalyManagement:
+              "Déclarer toute anomalie selon le workflow existant. Une anomalie critique reste soumise à validation humaine.",
+            changeReason: "Création du brouillon de démonstration Q-Fuel.",
+          }
+        : {}),
     };
   });
   await db.insert(procedureVersions).values(procedureVersionValues);
+
+  const qfuelPhaseIds = new Map<string, string>();
+  const qfuelPhases = [
+    { key: "preparation", position: 1, title: "Préparation et analyse des interactions" },
+    { key: "safety", position: 2, title: "Mise en sécurité et compensations" },
+    { key: "execution", position: 3, title: "Exécution de la maintenance" },
+    { key: "control", position: 4, title: "Contrôle et validation des résultats" },
+    { key: "return_to_service", position: 5, title: "Remise en service et information" },
+  ] as const;
+  await db.insert(procedurePhases).values(
+    qfuelPhases.map((phase, index) => {
+      const id = uuid(1000 + index);
+      qfuelPhaseIds.set(phase.key, id);
+      return {
+        id,
+        procedureVersionId: QFUEL_VERSION_ID,
+        phase: phase.key,
+        position: phase.position,
+        title: phase.title,
+        description:
+          "Contenu à compléter à partir de la documentation technique du site et de l'analyse de risques validée.",
+      };
+    }),
+  );
+
+  await db.insert(procedureRisks).values(
+    [
+      "Séquences automatiques d'arrosage",
+      "Déclenchement d'extinction au CO₂",
+      "Déclenchement des disjoncteurs de puissance",
+      "Automatismes associés et commandes à distance",
+      "Asservissements, interverrouillages et alarmes reportées",
+      "Conséquences d'une neutralisation temporaire sur la protection incendie",
+    ].map((hazard, index) => ({
+      id: uuid(1010 + index),
+      procedureVersionId: QFUEL_VERSION_ID,
+      phaseId: qfuelPhaseIds.get("preparation") ?? null,
+      position: index + 1,
+      hazard,
+      cause: "À analyser à partir de la documentation technique et de l'analyse de risques du site.",
+      consequence: "À définir par l'expert compétent. Aucune conséquence générique n'est fournie.",
+      severity: "high" as const,
+      probability: "medium" as const,
+      prevention: "Mesure à définir et valider par l'expert du site.",
+      compensatingMeasure:
+        "Compensation à définir si une fonction de sécurité est neutralisée, avec autorisation et traçabilité.",
+      residualRisk: "À évaluer après validation des mesures.",
+      sourceDocument: "Documentation technique du site — à fournir.",
+    })),
+  );
+
+  await db.insert(procedureSafetyMeasures).values([
+    {
+      id: uuid(1030),
+      procedureVersionId: QFUEL_VERSION_ID,
+      phaseId: qfuelPhaseIds.get("safety") ?? null,
+      position: 1,
+      measureType: "consignation" as const,
+      description:
+        "Consignation selon la procédure autorisée du site. Aucune séquence universelle n'est fournie.",
+      requiresAuthorization: true,
+      verification: "Vérification de l'état de sécurité selon le document applicable.",
+      restoration: "Remise en service selon la procédure autorisée et vérifiée.",
+    },
+    {
+      id: uuid(1031),
+      procedureVersionId: QFUEL_VERSION_ID,
+      phaseId: qfuelPhaseIds.get("safety") ?? null,
+      position: 2,
+      measureType: "coordination" as const,
+      description:
+        "Coordination avec l'exploitant avant toute action sur les automatismes, alarmes ou commandes à distance.",
+      requiresAuthorization: true,
+      verification: "Confirmation de l'exploitant et traçabilité de l'accord.",
+      restoration: "Information de l'exploitant avant remise en service.",
+    },
+  ]);
+
+  await db.insert(procedureResources).values([
+    {
+      id: uuid(1040),
+      procedureVersionId: QFUEL_VERSION_ID,
+      resourceType: "document" as const,
+      label: "Documentation technique du site",
+      reference: "À fournir",
+      mandatory: true,
+      notes: "Schémas, consignes d'exploitation et analyses de risques applicables.",
+    },
+    {
+      id: uuid(1041),
+      procedureVersionId: QFUEL_VERSION_ID,
+      resourceType: "habilitation" as const,
+      label: "Habilitations définies par le site",
+      reference: "À définir",
+      mandatory: true,
+      notes: "Aucune habilitation générique n'est présumée.",
+    },
+    {
+      id: uuid(1042),
+      procedureVersionId: QFUEL_VERSION_ID,
+      resourceType: "tool" as const,
+      label: "Outillage défini par la documentation technique",
+      reference: "À définir",
+      mandatory: true,
+      notes: "Ne pas inventer d'outillage ou de valeur de réglage.",
+    },
+  ]);
 
   const stepDefinitions: Record<number, Array<{ title: string; description: string; control: string; measure?: string; photo?: boolean }>> = {
     0: [
@@ -556,6 +733,7 @@ async function seed() {
   await db.insert(procedureSteps).values(stepValues);
 
   for (const procedureVersion of procedureVersionValues) {
+    if (procedureVersion.id === QFUEL_VERSION_ID) continue;
     await db
       .update(procedureVersions)
       .set({ status: "published", publishedAt: instantOffset(-30, 10) })

@@ -18,6 +18,8 @@ Le schéma complet est défini dans `src/db/schema.ts` et versionné dans `drizz
 - Migration `0007_left_goliath` : demandes de fiche manquante.
 - Migration `0008_little_ogun` : règles et cycles de validation, unicité des signatures, unicité des rapports par intervention, immutabilité des versions archivées.
 - Migration `0009_dusty_gressill` : horodatage de validation d'anomalie, immuabilité des signatures et transitions de validation, garde d'insertion des versions de rapport.
+- Migration `0010_early_avengers` : domaines techniques, phases, risques, mesures de sécurité, ressources et revues des modes opératoires.
+- Migration `0011_procedure_modes_guards` : immuabilité des nouvelles tables et protection des nouvelles colonnes des versions publiées.
 
 ## Organisation et identité
 
@@ -58,16 +60,22 @@ Les documents sont stockés hors de `public/`, sous `var/storage/`, avec une cl�
 
 | Table | Rôle |
 |---|---|
-| `procedures` | Procédure logique, référence et famille |
-| `procedure_versions` | Versions successives, statut et dates |
-| `procedure_steps` | Étapes, description, critère et exigences (mesure, photo, signature) |
+| `procedures` | Procédure logique, référence, famille et domaine technique |
+| `procedure_versions` | Versions successives, statut, dates, cadrage et conditions |
+| `procedure_steps` | Étapes, description, critère, phase, type d'étape, point d'arrêt et exigences (mesure, photo, signature) |
 | `procedure_documents` | Documents privés rattachés à une version |
+| `technical_domains` | Taxonomie contrôlée des domaines techniques |
+| `procedure_phases` | Phases Préparation, Sécurité, Exécution, Contrôle, Remise en service |
+| `procedure_risks` | Analyse des risques et interactions |
+| `procedure_safety_measures` | Consignations, neutralisations, compensations et vérifications |
+| `procedure_resources` | Outillage, EPI, compétences, habilitations et documents |
+| `procedure_reviews` | Revues technique et QSE, décisions et signatures |
 
 Statuts : `draft`, `in_review`, `validated`, `published`, `archived`.
 
-Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution. Les triggers protègent également les étapes et documents rattachés à une version publiée ou archivée.
+Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution. Les triggers protègent également les étapes, documents, phases, risques, mesures de sécurité et ressources rattachés à une version publiée ou archivée. Les revues sont append-only.
 
-La génération de checklists crée un snapshot des étapes dans `checklist_items` ; les évolutions ultérieures de la procédure ne modifient pas les checklists déjà générées. L'exécution renseigne `checklist_responses`, `measurements` et `checklist_response_attachments`.
+La génération de checklists crée un snapshot des étapes dans `checklist_items` ; les évolutions ultérieures de la procédure ne modifient pas les checklists déjà générées. Le snapshot conserve la phase, le type d'étape, le point d'arrêt et le seuil de mesure. Un point d'arrêt de procédure génère un `stop_points` bloquant lié à l'item. L'exécution renseigne `checklist_responses`, `measurements` et `checklist_response_attachments`.
 
 ## Interventions et exécution
 

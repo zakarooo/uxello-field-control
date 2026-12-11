@@ -25,6 +25,7 @@ import {
   evaluateCondition,
   parseConditionRule,
 } from "@/lib/checklist-rules";
+import { phaseGateBlockers, type PhaseGateItem } from "@/lib/procedure-phases";
 
 export type ExecutionItem = {
   id: string;
@@ -38,6 +39,10 @@ export type ExecutionItem = {
   conditionLabel: string | null;
   applicabilityStatus: string;
   skipReason: string | null;
+  phaseKey: string | null;
+  phasePosition: number | null;
+  stepKind: string;
+  isHoldPoint: boolean;
   commentTemplates: Record<string, string> | null;
   snapshot: Record<string, unknown>;
   signature: { signerName: string; signedAt: Date; comment: string | null } | null;
@@ -168,6 +173,10 @@ export async function getExecutionWorkspace(
           conditionLabel: checklistItems.conditionLabel,
           applicabilityStatus: checklistItems.applicabilityStatus,
           skipReason: checklistItems.skipReason,
+          phaseKey: checklistItems.phaseKey,
+          phasePosition: checklistItems.phasePosition,
+          stepKind: checklistItems.stepKind,
+          isHoldPoint: checklistItems.isHoldPoint,
           commentTemplates: checklistItems.commentTemplates,
           snapshot: checklistItems.snapshot,
           responseId: checklistResponses.id,
@@ -269,6 +278,10 @@ export async function getExecutionWorkspace(
       conditionLabel: item.conditionLabel,
       applicabilityStatus: item.applicabilityStatus,
       skipReason: item.skipReason,
+      phaseKey: item.phaseKey,
+      phasePosition: item.phasePosition,
+      stepKind: item.stepKind,
+      isHoldPoint: item.isHoldPoint,
       commentTemplates:
         item.commentTemplates ??
         buildCommentTemplates(
@@ -332,6 +345,45 @@ export async function getExecutionWorkspace(
     checklists: checklistsWithItems,
     stopPoints: stopPointRows,
   };
+}
+
+/**
+ * Vérifie les phases amont d'une checklist avant d'accepter un contrôle.
+ * Les éléments obligatoires de préparation/sécurité doivent avoir une réponse
+ * avant de saisir une phase aval. Les checklists historiques sans phase
+ * (phaseKey null) restent compatibles et ne sont jamais bloquées.
+ */
+export async function getChecklistPhaseGateBlockers(
+  checklistId: string,
+  targetPhaseKey: string | null,
+): Promise<PhaseGateItem[]> {
+  if (!targetPhaseKey) return [];
+
+  const rows = await db
+    .select({
+      label: checklistItems.label,
+      phaseKey: checklistItems.phaseKey,
+      isMandatory: checklistItems.isMandatory,
+      applicabilityStatus: checklistItems.applicabilityStatus,
+      result: checklistResponses.result,
+    })
+    .from(checklistItems)
+    .leftJoin(
+      checklistResponses,
+      eq(checklistResponses.checklistItemId, checklistItems.id),
+    )
+    .where(eq(checklistItems.checklistId, checklistId));
+
+  return phaseGateBlockers(
+    rows.map((row) => ({
+      label: row.label,
+      phaseKey: row.phaseKey,
+      isMandatory: row.isMandatory,
+      applicabilityStatus: row.applicabilityStatus,
+      hasResponse: Boolean(row.result),
+    })),
+    targetPhaseKey,
+  );
 }
 
 /**

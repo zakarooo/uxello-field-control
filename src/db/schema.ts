@@ -155,6 +155,55 @@ export const auditActionEnum = pgEnum("audit_action", [
   "download",
 ]);
 
+export const procedurePhaseEnum = pgEnum("procedure_phase", [
+  "preparation",
+  "safety",
+  "execution",
+  "control",
+  "return_to_service",
+]);
+
+export const procedureStepKindEnum = pgEnum("procedure_step_kind", [
+  "action",
+  "control",
+  "hold_point",
+  "verification",
+  "restoration",
+]);
+
+export const procedureReviewLevelEnum = pgEnum("procedure_review_level", [
+  "technical",
+  "qse",
+]);
+
+export const procedureReviewDecisionEnum = pgEnum("procedure_review_decision", [
+  "approved",
+  "rejected",
+]);
+
+export const procedureResourceTypeEnum = pgEnum("procedure_resource_type", [
+  "tool",
+  "ppe",
+  "skill",
+  "habilitation",
+  "document",
+]);
+
+export const safetyMeasureTypeEnum = pgEnum("safety_measure_type", [
+  "consignation",
+  "neutralisation",
+  "balisage",
+  "compensation",
+  "verification",
+  "coordination",
+]);
+
+export const riskProbabilityEnum = pgEnum("risk_probability", [
+  "low",
+  "medium",
+  "high",
+]);
+
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -483,6 +532,26 @@ export const contacts = pgTable(
   ],
 );
 
+export const technicalDomains = pgTable(
+  "technical_domains",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    label: text("label").notNull(),
+    description: text("description"),
+    position: integer("position").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("technical_domains_org_code_unique").on(t.organizationId, t.code),
+    index("technical_domains_org_position_idx").on(t.organizationId, t.position),
+  ],
+);
+
 export const equipmentCategories = pgTable(
   "equipment_categories",
   {
@@ -490,13 +559,19 @@ export const equipmentCategories = pgTable(
     organizationId: uuid("organization_id").references(() => organizations.id, {
       onDelete: "cascade",
     }),
+    technicalDomainId: uuid("technical_domain_id").references(() => technicalDomains.id, {
+      onDelete: "set null",
+    }),
     name: text("name").notNull(),
     code: text("code").notNull(),
     family: text("family").notNull(),
     description: text("description"),
     ...timestamps,
   },
-  (t) => [uniqueIndex("equipment_categories_code_unique").on(t.code)],
+  (t) => [
+    uniqueIndex("equipment_categories_code_unique").on(t.code),
+    index("equipment_categories_domain_idx").on(t.technicalDomainId),
+  ],
 );
 
 export const equipment = pgTable(
@@ -592,6 +667,9 @@ export const procedures = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     reference: text("reference").notNull(),
     title: text("title").notNull(),
+    technicalDomainId: uuid("technical_domain_id").references(() => technicalDomains.id, {
+      onDelete: "set null",
+    }),
     equipmentCategoryId: uuid("equipment_category_id").references(() => equipmentCategories.id, {
       onDelete: "set null",
     }),
@@ -619,6 +697,17 @@ export const procedureVersions = pgTable(
     authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
     validatorId: text("validator_id").references(() => users.id, { onDelete: "set null" }),
     summary: text("summary"),
+    objective: text("objective"),
+    scope: text("scope"),
+    installationType: text("installation_type"),
+    prerequisites: text("prerequisites"),
+    safetyConditions: text("safety_conditions"),
+    returnToServiceConditions: text("return_to_service_conditions"),
+    anomalyManagement: text("anomaly_management"),
+    changeReason: text("change_reason"),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    suspensionReason: text("suspension_reason"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     ...timestamps,
@@ -630,6 +719,107 @@ export const procedureVersions = pgTable(
     ),
     index("procedure_versions_procedure_idx").on(t.procedureId),
     index("procedure_versions_status_idx").on(t.status),
+  ],
+);
+
+export const procedurePhases = pgTable(
+  "procedure_phases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    procedureVersionId: uuid("procedure_version_id")
+      .notNull()
+      .references(() => procedureVersions.id, { onDelete: "cascade" }),
+    phase: procedurePhaseEnum("phase").notNull(),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    objective: text("objective"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("procedure_phases_version_position_unique").on(
+      t.procedureVersionId,
+      t.position,
+    ),
+    uniqueIndex("procedure_phases_version_phase_unique").on(t.procedureVersionId, t.phase),
+    index("procedure_phases_version_idx").on(t.procedureVersionId),
+  ],
+);
+
+export const procedureRisks = pgTable(
+  "procedure_risks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    procedureVersionId: uuid("procedure_version_id")
+      .notNull()
+      .references(() => procedureVersions.id, { onDelete: "cascade" }),
+    phaseId: uuid("phase_id").references(() => procedurePhases.id, { onDelete: "set null" }),
+    equipmentId: uuid("equipment_id").references(() => equipment.id, { onDelete: "set null" }),
+    position: integer("position").notNull(),
+    hazard: text("hazard").notNull(),
+    cause: text("cause"),
+    consequence: text("consequence"),
+    severity: priorityEnum("severity").notNull().default("medium"),
+    probability: riskProbabilityEnum("probability").notNull().default("medium"),
+    prevention: text("prevention"),
+    compensatingMeasure: text("compensating_measure"),
+    residualRisk: text("residual_risk"),
+    sourceDocument: text("source_document"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("procedure_risks_version_position_unique").on(t.procedureVersionId, t.position),
+    index("procedure_risks_version_idx").on(t.procedureVersionId),
+    index("procedure_risks_phase_idx").on(t.phaseId),
+  ],
+);
+
+export const procedureSafetyMeasures = pgTable(
+  "procedure_safety_measures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    procedureVersionId: uuid("procedure_version_id")
+      .notNull()
+      .references(() => procedureVersions.id, { onDelete: "cascade" }),
+    phaseId: uuid("phase_id").references(() => procedurePhases.id, { onDelete: "set null" }),
+    linkedRiskId: uuid("linked_risk_id").references(() => procedureRisks.id, {
+      onDelete: "set null",
+    }),
+    position: integer("position").notNull(),
+    measureType: safetyMeasureTypeEnum("measure_type").notNull(),
+    description: text("description").notNull(),
+    requiresAuthorization: boolean("requires_authorization").notNull().default(true),
+    verification: text("verification"),
+    restoration: text("restoration"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("procedure_safety_measures_version_position_unique").on(
+      t.procedureVersionId,
+      t.position,
+    ),
+    index("procedure_safety_measures_version_idx").on(t.procedureVersionId),
+    index("procedure_safety_measures_risk_idx").on(t.linkedRiskId),
+  ],
+);
+
+export const procedureResources = pgTable(
+  "procedure_resources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    procedureVersionId: uuid("procedure_version_id")
+      .notNull()
+      .references(() => procedureVersions.id, { onDelete: "cascade" }),
+    resourceType: procedureResourceTypeEnum("resource_type").notNull(),
+    label: text("label").notNull(),
+    reference: text("reference"),
+    mandatory: boolean("mandatory").notNull().default(true),
+    notes: text("notes"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("procedure_resources_version_idx").on(t.procedureVersionId),
+    index("procedure_resources_type_idx").on(t.resourceType),
   ],
 );
 
@@ -653,6 +843,13 @@ export const procedureSteps = pgTable(
     conditionRule: jsonb("condition_rule").$type<Record<string, unknown> | null>(),
     conditionLabel: text("condition_label"),
     commentTemplates: jsonb("comment_templates").$type<Record<string, string>>(),
+    phaseId: uuid("phase_id").references(() => procedurePhases.id, { onDelete: "set null" }),
+    stepKind: procedureStepKindEnum("step_kind").notNull().default("control"),
+    isHoldPoint: boolean("is_hold_point").notNull().default(false),
+    measurementThresholdId: uuid("measurement_threshold_id").references(
+      () => measurementThresholds.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamps.createdAt,
   },
   (t) => [
@@ -817,6 +1014,14 @@ export const checklistItems = pgTable(
     skipReason: text("skip_reason"),
     commentTemplates: jsonb("comment_templates").$type<Record<string, string>>(),
     snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull().default({}),
+    phaseKey: procedurePhaseEnum("phase_key"),
+    phasePosition: integer("phase_position"),
+    stepKind: procedureStepKindEnum("step_kind").notNull().default("control"),
+    isHoldPoint: boolean("is_hold_point").notNull().default(false),
+    measurementThresholdId: uuid("measurement_threshold_id").references(
+      () => measurementThresholds.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamps.createdAt,
   },
   (t) => [
@@ -1116,6 +1321,9 @@ export const stopPoints = pgTable(
     authorizationId: uuid("authorization_id").references(() => authorizations.id, {
       onDelete: "set null",
     }),
+    checklistItemId: uuid("checklist_item_id").references(() => checklistItems.id, {
+      onDelete: "set null",
+    }),
     label: text("label").notNull(),
     status: stopPointStatusEnum("status").notNull().default("pending"),
     blocking: boolean("blocking").notNull().default(true),
@@ -1127,6 +1335,9 @@ export const stopPoints = pgTable(
   (t) => [
     index("stop_points_work_order_idx").on(t.workOrderId),
     index("stop_points_status_idx").on(t.status),
+    uniqueIndex("stop_points_work_order_item_unique")
+      .on(t.workOrderId, t.checklistItemId)
+      .where(sql`${t.checklistItemId} IS NOT NULL`),
     check(
       "stop_points_release_check",
       sql`${t.status} <> 'released' OR (${t.releasedBy} IS NOT NULL AND ${t.releasedAt} IS NOT NULL AND ${t.proof} IS NOT NULL AND length(btrim(${t.proof})) > 0)`,
@@ -1213,6 +1424,33 @@ export const signatures = pgTable(
   (t) => [
     index("signatures_validation_idx").on(t.validationId),
     uniqueIndex("signatures_validation_unique").on(t.validationId),
+  ],
+);
+
+export const procedureReviews = pgTable(
+  "procedure_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    procedureVersionId: uuid("procedure_version_id")
+      .notNull()
+      .references(() => procedureVersions.id, { onDelete: "cascade" }),
+    level: procedureReviewLevelEnum("level").notNull(),
+    reviewCycle: integer("review_cycle").notNull().default(1),
+    reviewerId: text("reviewer_id").references(() => users.id, { onDelete: "set null" }),
+    decision: procedureReviewDecisionEnum("decision").notNull(),
+    comment: text("comment"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
+    signatureId: uuid("signature_id").references(() => signatures.id, { onDelete: "set null" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("procedure_reviews_version_level_cycle_unique").on(
+      t.procedureVersionId,
+      t.level,
+      t.reviewCycle,
+    ),
+    index("procedure_reviews_version_idx").on(t.procedureVersionId),
+    index("procedure_reviews_signature_idx").on(t.signatureId),
   ],
 );
 

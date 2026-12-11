@@ -26,6 +26,7 @@ import {
 } from "@/components/ui";
 import { FormError, SuccessNotice } from "@/components/form-fields";
 import { StepRulesFields } from "@/components/step-rules-fields";
+import { ProcedureModeSections } from "@/components/procedure-modes-sections";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatDate, formatDateTime } from "@/lib/labels";
 import {
@@ -348,6 +349,10 @@ export default async function ProcedureVersionPage({
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      <div className="mt-4">
+        <ProcedureModeSections detail={detail} />
       </div>
     </>
   );

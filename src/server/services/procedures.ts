@@ -7,10 +7,17 @@ import {
   equipment,
   equipmentCategories,
   procedureDocuments,
+  procedurePhases,
   procedureRequests,
+  procedureResources,
+  procedureReviews,
+  procedureRisks,
+  procedureSafetyMeasures,
   procedureSteps,
   procedureVersions,
   procedures,
+  stopPoints,
+  technicalDomains,
   users,
   workOrderEquipment,
   workOrders,
@@ -146,6 +153,18 @@ export type ProcedureVersionDetail = {
     authorName: string | null;
     validatorName: string | null;
     categoryName: string | null;
+    technicalDomainLabel: string | null;
+    objective: string | null;
+    scope: string | null;
+    installationType: string | null;
+    prerequisites: string | null;
+    safetyConditions: string | null;
+    returnToServiceConditions: string | null;
+    anomalyManagement: string | null;
+    changeReason: string | null;
+    validatedAt: Date | null;
+    suspendedAt: Date | null;
+    suspensionReason: string | null;
   };
   steps: Array<{
     id: string;
@@ -162,6 +181,62 @@ export type ProcedureVersionDetail = {
     conditionRule: Record<string, unknown> | null;
     conditionLabel: string | null;
     commentTemplates: Record<string, string> | null;
+    phaseId: string | null;
+    stepKind: string;
+    isHoldPoint: boolean;
+    measurementThresholdId: string | null;
+  }>;
+  phases: Array<{
+    id: string;
+    phase: string;
+    position: number;
+    title: string;
+    description: string | null;
+    objective: string | null;
+  }>;
+  risks: Array<{
+    id: string;
+    phaseId: string | null;
+    equipmentRef: string | null;
+    position: number;
+    hazard: string;
+    cause: string | null;
+    consequence: string | null;
+    severity: string;
+    probability: string;
+    prevention: string | null;
+    compensatingMeasure: string | null;
+    residualRisk: string | null;
+    sourceDocument: string | null;
+  }>;
+  safetyMeasures: Array<{
+    id: string;
+    phaseId: string | null;
+    linkedRiskId: string | null;
+    position: number;
+    measureType: string;
+    description: string;
+    requiresAuthorization: boolean;
+    verification: string | null;
+    restoration: string | null;
+  }>;
+  resources: Array<{
+    id: string;
+    resourceType: string;
+    label: string;
+    reference: string | null;
+    mandatory: boolean;
+    notes: string | null;
+  }>;
+  reviews: Array<{
+    id: string;
+    level: string;
+    reviewCycle: number;
+    reviewerName: string | null;
+    decision: string;
+    comment: string | null;
+    decidedAt: Date;
+    signatureId: string | null;
   }>;
   documents: Array<{
     id: string;
@@ -196,11 +271,24 @@ export async function getProcedureVersionDetail(
       authorName: users.name,
       validatorName: sql<string | null>`(select u.name from users u where u.id = ${procedureVersions.validatorId})`,
       categoryName: equipmentCategories.name,
+      technicalDomainLabel: technicalDomains.label,
+      objective: procedureVersions.objective,
+      scope: procedureVersions.scope,
+      installationType: procedureVersions.installationType,
+      prerequisites: procedureVersions.prerequisites,
+      safetyConditions: procedureVersions.safetyConditions,
+      returnToServiceConditions: procedureVersions.returnToServiceConditions,
+      anomalyManagement: procedureVersions.anomalyManagement,
+      changeReason: procedureVersions.changeReason,
+      validatedAt: procedureVersions.validatedAt,
+      suspendedAt: procedureVersions.suspendedAt,
+      suspensionReason: procedureVersions.suspensionReason,
     })
     .from(procedureVersions)
     .innerJoin(procedures, eq(procedureVersions.procedureId, procedures.id))
     .leftJoin(users, eq(procedureVersions.authorId, users.id))
     .leftJoin(equipmentCategories, eq(procedures.equipmentCategoryId, equipmentCategories.id))
+    .leftJoin(technicalDomains, eq(procedures.technicalDomainId, technicalDomains.id))
     .where(
       and(
         eq(procedureVersions.id, versionId),
@@ -213,45 +301,124 @@ export async function getProcedureVersionDetail(
   const version = rows[0];
   if (!version) return null;
 
-  const [steps, documents] = await Promise.all([
-    db
-      .select({
-        id: procedureSteps.id,
-        position: procedureSteps.position,
-        title: procedureSteps.title,
-        description: procedureSteps.description,
-        criteria: procedureSteps.criteria,
-        controlType: procedureSteps.controlType,
-        isMandatory: procedureSteps.isMandatory,
-        requiresMeasurement: procedureSteps.requiresMeasurement,
-        measurementUnit: procedureSteps.measurementUnit,
-        requiresPhoto: procedureSteps.requiresPhoto,
-        requiresSignature: procedureSteps.requiresSignature,
-        conditionRule: procedureSteps.conditionRule,
-        conditionLabel: procedureSteps.conditionLabel,
-        commentTemplates: procedureSteps.commentTemplates,
-      })
-      .from(procedureSteps)
-      .where(eq(procedureSteps.procedureVersionId, versionId))
-      .orderBy(procedureSteps.position),
-    db
-      .select({
-        id: procedureDocuments.id,
-        attachmentId: attachments.id,
-        title: procedureDocuments.title,
-        documentType: procedureDocuments.documentType,
-        fileName: attachments.fileName,
-        mimeType: attachments.mimeType,
-        sizeBytes: attachments.sizeBytes,
-        createdAt: attachments.createdAt,
-      })
-      .from(procedureDocuments)
-      .innerJoin(attachments, eq(procedureDocuments.attachmentId, attachments.id))
-      .where(eq(procedureDocuments.procedureVersionId, versionId))
-      .orderBy(desc(attachments.createdAt)),
-  ]);
+  const [steps, phases, risks, safetyMeasures, resources, reviews, documents] =
+    await Promise.all([
+      db
+        .select({
+          id: procedureSteps.id,
+          position: procedureSteps.position,
+          title: procedureSteps.title,
+          description: procedureSteps.description,
+          criteria: procedureSteps.criteria,
+          controlType: procedureSteps.controlType,
+          isMandatory: procedureSteps.isMandatory,
+          requiresMeasurement: procedureSteps.requiresMeasurement,
+          measurementUnit: procedureSteps.measurementUnit,
+          requiresPhoto: procedureSteps.requiresPhoto,
+          requiresSignature: procedureSteps.requiresSignature,
+          conditionRule: procedureSteps.conditionRule,
+          conditionLabel: procedureSteps.conditionLabel,
+          commentTemplates: procedureSteps.commentTemplates,
+          phaseId: procedureSteps.phaseId,
+          stepKind: procedureSteps.stepKind,
+          isHoldPoint: procedureSteps.isHoldPoint,
+          measurementThresholdId: procedureSteps.measurementThresholdId,
+        })
+        .from(procedureSteps)
+        .where(eq(procedureSteps.procedureVersionId, versionId))
+        .orderBy(procedureSteps.position),
+      db
+        .select({
+          id: procedurePhases.id,
+          phase: procedurePhases.phase,
+          position: procedurePhases.position,
+          title: procedurePhases.title,
+          description: procedurePhases.description,
+          objective: procedurePhases.objective,
+        })
+        .from(procedurePhases)
+        .where(eq(procedurePhases.procedureVersionId, versionId))
+        .orderBy(procedurePhases.position),
+      db
+        .select({
+          id: procedureRisks.id,
+          phaseId: procedureRisks.phaseId,
+          equipmentRef: equipment.internalRef,
+          position: procedureRisks.position,
+          hazard: procedureRisks.hazard,
+          cause: procedureRisks.cause,
+          consequence: procedureRisks.consequence,
+          severity: procedureRisks.severity,
+          probability: procedureRisks.probability,
+          prevention: procedureRisks.prevention,
+          compensatingMeasure: procedureRisks.compensatingMeasure,
+          residualRisk: procedureRisks.residualRisk,
+          sourceDocument: procedureRisks.sourceDocument,
+        })
+        .from(procedureRisks)
+        .leftJoin(equipment, eq(procedureRisks.equipmentId, equipment.id))
+        .where(eq(procedureRisks.procedureVersionId, versionId))
+        .orderBy(procedureRisks.position),
+      db
+        .select({
+          id: procedureSafetyMeasures.id,
+          phaseId: procedureSafetyMeasures.phaseId,
+          linkedRiskId: procedureSafetyMeasures.linkedRiskId,
+          position: procedureSafetyMeasures.position,
+          measureType: procedureSafetyMeasures.measureType,
+          description: procedureSafetyMeasures.description,
+          requiresAuthorization: procedureSafetyMeasures.requiresAuthorization,
+          verification: procedureSafetyMeasures.verification,
+          restoration: procedureSafetyMeasures.restoration,
+        })
+        .from(procedureSafetyMeasures)
+        .where(eq(procedureSafetyMeasures.procedureVersionId, versionId))
+        .orderBy(procedureSafetyMeasures.position),
+      db
+        .select({
+          id: procedureResources.id,
+          resourceType: procedureResources.resourceType,
+          label: procedureResources.label,
+          reference: procedureResources.reference,
+          mandatory: procedureResources.mandatory,
+          notes: procedureResources.notes,
+        })
+        .from(procedureResources)
+        .where(eq(procedureResources.procedureVersionId, versionId))
+        .orderBy(procedureResources.resourceType, procedureResources.label),
+      db
+        .select({
+          id: procedureReviews.id,
+          level: procedureReviews.level,
+          reviewCycle: procedureReviews.reviewCycle,
+          reviewerName: users.name,
+          decision: procedureReviews.decision,
+          comment: procedureReviews.comment,
+          decidedAt: procedureReviews.decidedAt,
+          signatureId: procedureReviews.signatureId,
+        })
+        .from(procedureReviews)
+        .leftJoin(users, eq(procedureReviews.reviewerId, users.id))
+        .where(eq(procedureReviews.procedureVersionId, versionId))
+        .orderBy(desc(procedureReviews.decidedAt)),
+      db
+        .select({
+          id: procedureDocuments.id,
+          attachmentId: attachments.id,
+          title: procedureDocuments.title,
+          documentType: procedureDocuments.documentType,
+          fileName: attachments.fileName,
+          mimeType: attachments.mimeType,
+          sizeBytes: attachments.sizeBytes,
+          createdAt: attachments.createdAt,
+        })
+        .from(procedureDocuments)
+        .innerJoin(attachments, eq(procedureDocuments.attachmentId, attachments.id))
+        .where(eq(procedureDocuments.procedureVersionId, versionId))
+        .orderBy(desc(attachments.createdAt)),
+    ]);
 
-  return { version, steps, documents };
+  return { version, steps, phases, risks, safetyMeasures, resources, reviews, documents };
 }
 
 export type EquipmentCategoryRow = {
@@ -527,11 +694,31 @@ export async function generateChecklistsForWorkOrder(
           conditionRule: procedureSteps.conditionRule,
           conditionLabel: procedureSteps.conditionLabel,
           commentTemplates: procedureSteps.commentTemplates,
+          phaseId: procedureSteps.phaseId,
+          stepKind: procedureSteps.stepKind,
+          isHoldPoint: procedureSteps.isHoldPoint,
+          measurementThresholdId: procedureSteps.measurementThresholdId,
         })
         .from(procedureSteps)
         .where(inArray(procedureSteps.procedureVersionId, versionIds))
         .orderBy(procedureSteps.procedureVersionId, procedureSteps.position)
     : [];
+
+  const phaseRows = versionIds.length
+    ? await db
+        .select({
+          id: procedurePhases.id,
+          procedureVersionId: procedurePhases.procedureVersionId,
+          phase: procedurePhases.phase,
+          position: procedurePhases.position,
+          title: procedurePhases.title,
+        })
+        .from(procedurePhases)
+        .where(inArray(procedurePhases.procedureVersionId, versionIds))
+        .orderBy(procedurePhases.procedureVersionId, procedurePhases.position)
+    : [];
+
+  const phaseById = new Map(phaseRows.map((phase) => [phase.id, phase]));
 
   const stepsByVersion = new Map<string, typeof stepRows>();
   for (const step of stepRows) {
@@ -585,49 +772,89 @@ export async function generateChecklistsForWorkOrder(
         })
         .returning({ id: checklists.id });
 
-      await tx.insert(checklistItems).values(
-        steps.map((step) => {
-          const rule = parseConditionRule(step.conditionRule);
-          const evaluation = evaluateCondition(rule, {
-            equipmentStatus: target.equipment.status,
-            previousResult: undefined,
-          });
-          const templates = buildCommentTemplates(
-            step.title,
-            target.equipment.internalRef,
-            step.commentTemplates,
-          );
+      const insertedItems = await tx
+        .insert(checklistItems)
+        .values(
+          steps.map((step) => {
+            const rule = parseConditionRule(step.conditionRule);
+            const evaluation = evaluateCondition(rule, {
+              equipmentStatus: target.equipment.status,
+              previousResult: undefined,
+            });
+            const templates = buildCommentTemplates(
+              step.title,
+              target.equipment.internalRef,
+              step.commentTemplates,
+            );
+            const phase = step.phaseId ? phaseById.get(step.phaseId) : undefined;
 
-          return {
-            checklistId: checklist.id,
-            procedureStepId: step.id,
-            position: step.position,
-            label: step.title,
-            isMandatory: step.isMandatory,
-            requiresMeasurement: step.requiresMeasurement,
-            measurementUnit: step.measurementUnit,
-            requiresPhoto: step.requiresPhoto,
-            requiresSignature: step.requiresSignature,
-            conditionRule: rule as unknown as Record<string, unknown>,
-            conditionLabel: step.conditionLabel ?? conditionLabel(rule),
-            applicabilityStatus: evaluation.applicability,
-            skipReason: evaluation.reason ?? null,
-            commentTemplates: templates,
-            snapshot: {
-              description: step.description,
-              criteria: step.criteria,
-              controlType: step.controlType,
-              procedureReference: target.version.procedureReference,
-              procedureTitle: target.version.procedureTitle,
-              versionNumber: target.version.versionNumber,
-              equipmentRef: target.equipment.internalRef,
-              conditionRule: rule,
+            return {
+              checklistId: checklist.id,
+              procedureStepId: step.id,
+              position: step.position,
+              label: step.title,
+              isMandatory: step.isMandatory,
+              requiresMeasurement: step.requiresMeasurement,
+              measurementUnit: step.measurementUnit,
+              requiresPhoto: step.requiresPhoto,
+              requiresSignature: step.requiresSignature,
+              conditionRule: rule as unknown as Record<string, unknown>,
+              conditionLabel: step.conditionLabel ?? conditionLabel(rule),
+              applicabilityStatus: evaluation.applicability,
+              skipReason: evaluation.reason ?? null,
               commentTemplates: templates,
-              fictional: true,
-            },
-          };
-        }),
+              phaseKey: phase?.phase ?? null,
+              phasePosition: phase?.position ?? null,
+              stepKind: step.stepKind,
+              isHoldPoint: step.isHoldPoint,
+              measurementThresholdId: step.measurementThresholdId,
+              snapshot: {
+                description: step.description,
+                criteria: step.criteria,
+                controlType: step.controlType,
+                procedureReference: target.version.procedureReference,
+                procedureTitle: target.version.procedureTitle,
+                versionNumber: target.version.versionNumber,
+                equipmentRef: target.equipment.internalRef,
+                conditionRule: rule,
+                commentTemplates: templates,
+                phase: phase
+                  ? { key: phase.phase, title: phase.title, position: phase.position }
+                  : null,
+                stepKind: step.stepKind,
+                isHoldPoint: step.isHoldPoint,
+                measurementThresholdId: step.measurementThresholdId,
+                fictional: true,
+              },
+            };
+          }),
+        )
+        .returning({
+          id: checklistItems.id,
+          position: checklistItems.position,
+          label: checklistItems.label,
+        });
+
+      const holdPositions = new Set(
+        steps
+          .filter((step) => step.isHoldPoint || step.stepKind === "hold_point")
+          .map((step) => step.position),
       );
+      const holdItems = insertedItems.filter((item) => holdPositions.has(item.position));
+      if (holdItems.length > 0) {
+        await tx
+          .insert(stopPoints)
+          .values(
+            holdItems.map((item) => ({
+              workOrderId,
+              checklistItemId: item.id,
+              label: item.label,
+              blocking: true,
+              status: "pending" as const,
+            })),
+          )
+          .onConflictDoNothing();
+      }
 
       created += 1;
       generated.push({

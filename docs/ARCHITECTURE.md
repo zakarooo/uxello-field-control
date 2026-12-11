@@ -189,6 +189,18 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Téléchargement authentifié, filtré par périmètre site et audité.
 - Indicateurs de conformité distincts du taux de réalisation des interventions.
 
+## Modes opératoires — incrément 1
+
+- Le référentiel `procedures` est enrichi de façon additive, sans second module.
+- Nouvelles tables : `technical_domains`, `procedure_phases`, `procedure_risks`, `procedure_safety_measures`, `procedure_resources`, `procedure_reviews`.
+- Nouvelles colonnes de cadrage sur `procedure_versions`, de phases/types d'étape sur `procedure_steps` et de snapshot sur `checklist_items`.
+- Les versions publiées ou archivées restent immuables ; les nouvelles tables sont protégées par triggers.
+- Les étapes de type point d'arrêt génèrent des `stop_points` bloquants, sans doublon.
+- Le serveur bloque la saisie d'une phase aval tant que les étapes obligatoires de préparation/sécurité ne sont pas renseignées.
+- Les checklists historiques sans phase restent compatibles.
+- Les permissions `procedure:author`, `procedure:review_technical`, `procedure:review_qse`, `procedure:publish` et `procedure:suspend` préparent la séparation des responsabilités ; le workflow complet reste en incrément 2.
+- Exemple Q-Fuel seedé en brouillon, sans séquence universelle de neutralisation.
+
 ## Interface
 
 - Tailwind CSS 4 avec tokens dans `src/app/globals.css`.

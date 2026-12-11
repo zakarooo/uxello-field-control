@@ -48,4 +48,23 @@ describe("référentiel des permissions", () => {
     expect(hasAnyPermission([PERMISSIONS.DASHBOARD_READ], [PERMISSIONS.ADMIN_MANAGE, PERMISSIONS.DASHBOARD_READ])).toBe(true);
     expect(hasAnyPermission([], [PERMISSIONS.ADMIN_MANAGE])).toBe(false);
   });
+
+  it("prépare la séparation rédaction / revue technique / revue QSE / publication", () => {
+    const role = (code: string) => ROLE_DEFINITIONS.find((entry) => entry.code === code)!;
+
+    expect(hasPermission(role("qse").permissions, PERMISSIONS.PROCEDURE_REVIEW_QSE)).toBe(true);
+    expect(hasPermission(role("qse").permissions, PERMISSIONS.PROCEDURE_REVIEW_TECHNICAL)).toBe(false);
+    expect(hasPermission(role("business_manager").permissions, PERMISSIONS.PROCEDURE_REVIEW_TECHNICAL)).toBe(true);
+    expect(hasPermission(role("works_supervisor").permissions, PERMISSIONS.PROCEDURE_REVIEW_TECHNICAL)).toBe(true);
+    expect(hasPermission(role("director").permissions, PERMISSIONS.PROCEDURE_PUBLISH)).toBe(true);
+    expect(hasPermission(role("director").permissions, PERMISSIONS.PROCEDURE_AUTHOR)).toBe(false);
+    expect(hasPermission(role("technician").permissions, PERMISSIONS.PROCEDURE_AUTHOR)).toBe(false);
+
+    for (const entry of ROLE_DEFINITIONS.filter((role) => role.code !== "admin")) {
+      const bothReviews =
+        hasPermission(entry.permissions, PERMISSIONS.PROCEDURE_REVIEW_TECHNICAL) &&
+        hasPermission(entry.permissions, PERMISSIONS.PROCEDURE_REVIEW_QSE);
+      expect(bothReviews, `${entry.code} cumule les deux revues`).toBe(false);
+    }
+  });
 });

@@ -59,6 +59,55 @@ export const PROCEDURE_STATUS_LABELS: Record<string, string> = {
   archived: "Archivée",
 };
 
+export const PROCEDURE_PHASE_LABELS: Record<string, string> = {
+  preparation: "Préparation",
+  safety: "Mise en sécurité",
+  execution: "Exécution",
+  control: "Contrôle et validation",
+  return_to_service: "Remise en service",
+};
+
+export const PROCEDURE_STEP_KIND_LABELS: Record<string, string> = {
+  action: "Action",
+  control: "Contrôle",
+  hold_point: "Point d'arrêt",
+  verification: "Vérification",
+  restoration: "Remise en service",
+};
+
+export const PROCEDURE_REVIEW_LEVEL_LABELS: Record<string, string> = {
+  technical: "Revue technique",
+  qse: "Revue QSE",
+};
+
+export const PROCEDURE_REVIEW_DECISION_LABELS: Record<string, string> = {
+  approved: "Approuvée",
+  rejected: "Refusée",
+};
+
+export const PROCEDURE_RESOURCE_TYPE_LABELS: Record<string, string> = {
+  tool: "Outillage",
+  ppe: "EPI",
+  skill: "Compétence",
+  habilitation: "Habilitation",
+  document: "Document",
+};
+
+export const SAFETY_MEASURE_TYPE_LABELS: Record<string, string> = {
+  consignation: "Consignation",
+  neutralisation: "Neutralisation",
+  balisage: "Balisage",
+  compensation: "Mesure compensatoire",
+  verification: "Vérification",
+  coordination: "Coordination exploitant",
+};
+
+export const RISK_PROBABILITY_LABELS: Record<string, string> = {
+  low: "Faible",
+  medium: "Moyenne",
+  high: "Élevée",
+};
+
 export const CHECKLIST_RESULT_LABELS: Record<string, string> = {
   conforme: "Conforme",
   non_conforme: "Non conforme",

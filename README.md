@@ -137,7 +137,7 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run db:start` / `npm run db:stop` | Démarre / arrête le cluster isolé |
 | `npm run db:generate` | Génère une migration Drizzle |
 | `npm run db:migrate` | Applique les migrations |
-| `npm run db:migrate:neon` | Applique les migrations sur Neon (`.env.production.local`) |
+| `npm run db:migrate:neon` | Applique les migrations sur Neon (`.env.neon.local`) |
 | `npm run db:seed` | Réinitialise les données DEMO fictives |
 | `npm run db:seed:neon` | Charge les données DEMO sur Neon |
 | `npm run test:e2e:neon` | E2E contre Neon Postgres et Object Storage |
@@ -171,6 +171,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Pilote ECC — Phase 5](docs/ECC_PILOT_PHASE5.md)
 - [Rapport P0 — isolation, stockage, anomalies](docs/P0_ECC_REPORT.md)
 - [Préparation production](docs/PRODUCTION_READINESS.md)
+- [Incrément 1 — modes opératoires](docs/INC1_MODES_OPERATOIRES_REPORT.md)
 
 ## Avertissements
 

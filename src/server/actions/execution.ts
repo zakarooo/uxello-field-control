@@ -36,6 +36,7 @@ import { writeAudit } from "@/server/audit";
 import { generateChecklistsForWorkOrder } from "@/server/services/procedures";
 import {
   closureBlockerMessages,
+  getChecklistPhaseGateBlockers,
   getWorkOrderClosureBlockers,
   recalculateChecklistApplicability,
 } from "@/server/services/execution";
@@ -400,6 +401,7 @@ async function loadItemContext(
     .select({
       itemId: checklistItems.id,
       itemLabel: checklistItems.label,
+      phaseKey: checklistItems.phaseKey,
       checklistId: checklists.id,
       workOrderId: workOrders.id,
       workOrderStatus: workOrders.status,
@@ -435,6 +437,22 @@ export async function respondChecklistItemAction(formData: FormData): Promise<vo
 
   const parsed = checklistResponseFormSchema.safeParse(formObject(formData));
   if (!parsed.success) fail(path, firstError(parsed.error));
+
+  const phaseBlockers = await getChecklistPhaseGateBlockers(
+    context.checklistId,
+    context.phaseKey,
+  );
+  if (phaseBlockers.length > 0) {
+    const details = phaseBlockers
+      .slice(0, 3)
+      .map((blocker) => blocker.label)
+      .join(", ");
+    const suffix = phaseBlockers.length > 3 ? ` et ${phaseBlockers.length - 3} autre(s)` : "";
+    fail(
+      path,
+      `Complétez d'abord les phases de préparation et de mise en sécurité : ${details}${suffix}.`,
+    );
+  }
 
   const now = new Date();
   await db
