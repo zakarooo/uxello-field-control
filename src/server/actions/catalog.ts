@@ -31,7 +31,7 @@ import {
 import { requireActor, requirePermission } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
 import { writeAudit } from "@/server/audit";
-import { deleteDocument, storeDocument } from "@/server/storage/local";
+import { deleteDocument, storeDocument } from "@/server/storage";
 
 function fail(path: string, message: string): never {
   const separator = path.includes("?") ? "&" : "?";

@@ -26,7 +26,7 @@ import {
 } from "@/db/schema";
 import type { Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/actor";
-import { getVisibleSiteIds, getWorkOrderScopeCondition } from "@/server/auth/scope";
+import { getWorkOrderScopeCondition } from "@/server/auth/scope";
 import { writeAuditTx } from "@/server/audit";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
@@ -35,7 +35,7 @@ import {
   type ChecklistResultCounts,
 } from "@/lib/validation-workflow";
 import { buildReportPdf } from "@/lib/report-pdf";
-import { deleteDocument, storeBuffer } from "@/server/storage/local";
+import { deleteDocument, storeBuffer } from "@/server/storage";
 
 export type ReportChecklistItem = {
   position: number;
@@ -598,7 +598,12 @@ export async function getReportsForWorkOrder(actor: Actor, workOrderId: string) 
 
 export async function getReportDownload(actor: Actor, versionId: string) {
   if (!can(actor, PERMISSIONS.REPORT_READ)) return null;
-  const scope = await getVisibleSiteIds(actor);
+  const workOrderScope = await getWorkOrderScopeCondition(actor);
+  const conditions = [
+    eq(reportVersions.id, versionId),
+    eq(reports.organizationId, actor.organizationId),
+  ];
+  if (workOrderScope) conditions.push(workOrderScope);
   const rows = await db
     .select({
       storageKey: reportVersions.storageKey,
@@ -606,21 +611,12 @@ export async function getReportDownload(actor: Actor, versionId: string) {
       sha256: reportVersions.sha256,
       reportNumber: reports.reportNumber,
       workOrderId: reports.workOrderId,
-      siteId: workOrders.siteId,
     })
     .from(reportVersions)
     .innerJoin(reports, eq(reportVersions.reportId, reports.id))
     .innerJoin(workOrders, eq(reports.workOrderId, workOrders.id))
-    .where(
-      and(
-        eq(reportVersions.id, versionId),
-        eq(reports.organizationId, actor.organizationId),
-      ),
-    )
+    .where(and(...conditions))
     .limit(1);
 
-  const row = rows[0];
-  if (!row) return null;
-  if (!scope.all && !scope.ids.includes(row.siteId)) return null;
-  return row;
+  return rows[0] ?? null;
 }

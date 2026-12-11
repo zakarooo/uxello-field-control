@@ -2,7 +2,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { can, getActor } from "@/server/auth/actor";
 import { requestMeta, writeAudit } from "@/server/audit";
 import { getReportDownload } from "@/server/services/reports";
-import { readDocument } from "@/server/storage/local";
+import { readDocument } from "@/server/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

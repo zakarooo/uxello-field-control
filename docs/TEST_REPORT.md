@@ -9,15 +9,15 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 7 fichiers, 39 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 6 fichiers, 37 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 8 fichiers, 43 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 7 fichiers, 40 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 40 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 19 tests réussis sur Chromium | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 20 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 39 tests
+## Tests unitaires — 43 tests
 
 ### `tests/unit/permissions.test.ts` — 6 tests
 
@@ -69,6 +69,13 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Filtrage des adhésions de l'organisation active.
 - Absence d'adhésion.
 
+### `tests/unit/storage-driver.test.ts` — 4 tests
+
+- Driver local par défaut.
+- Driver S3-compatible accepté.
+- Driver inconnu refusé.
+- Clé de stockage préfixée par l'organisation, sans traversée.
+
 ### `tests/unit/validation-workflow.test.ts` — 6 tests
 
 - Application du second niveau aux seules interventions critiques.
@@ -77,7 +84,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 37 tests
+## Tests d'intégration — 40 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -112,6 +119,11 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Immuabilité des signatures et transitions de validation définitives.
 - Refus d'une version non archivée sous un rapport archivé.
 
+### `tests/integration/document-access.test.ts` — 2 tests
+
+- Refus d'un document équipement hors organisation, hors site ou sans permission.
+- Refus d'une pièce jointe de contrôle à un utilisateur non affecté.
+
 ### `tests/integration/guards.test.ts` — 12 tests
 
 - Périmètre des données par rôle et par site.
@@ -119,14 +131,15 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus des actions hors périmètre.
 - Contrôles de permissions et de transitions d'état.
 
-### `tests/integration/storage.test.ts` — 4 tests
+### `tests/integration/storage.test.ts` — 5 tests
 
 - Empreinte SHA-256 et stockage privé.
 - Refus des formats ou tailles invalides.
 - Lecture authentifiée.
 - Suppression et cohérence des métadonnées.
+- Dispatch local via l'abstraction de stockage.
 
-## Tests E2E — 19 tests
+## Tests E2E — 20 tests
 
 - 5 tests d'authentification et de tableau de bord.
 - 2 tests de patrimoine et documents privés.
@@ -141,6 +154,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - approbation, signature simple, clôture et téléchargement d'un PDF réel ;
   - rejet motivé avec retour en cours ;
   - lisibilité mobile 390 px de la restitution.
+- 1 test de cycle de vie des anomalies : création, refus de rôle, résolution, validation QSE et clôture.
 
 ## Points vérifiés manuellement
 
@@ -148,6 +162,9 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
 - Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
 - Migration `0009_dusty_gressill.sql` (horodatage de validation d'anomalie, triggers signatures/validations/rapports) appliquée sur DEV et rejouée sur TEST.
+- Abstraction de stockage `local`/`s3` compilée ; driver `s3` non testé contre un bucket réel.
+- Tests d'isolation documentaire entre organisations, sites et interventions.
+- Cycle de vie complet d'une anomalie critique couvert par un E2E avec validation QSE humaine.
 - PDF généré côté serveur avec `pdf-lib`, en-tête `%PDF-` vérifié et SHA-256 comparé au fichier stocké.
 - Trigger d'immutabilité des versions de rapport archivées vérifié.
 - Aucun fichier de production ni donnée réelle modifiés.

@@ -40,7 +40,7 @@ import {
   recalculateChecklistApplicability,
 } from "@/server/services/execution";
 import { ensureValidationCycle } from "@/server/services/validation";
-import { storeDocument } from "@/server/storage/local";
+import { storeDocument } from "@/server/storage";
 
 function fail(path: string, message: string): never {
   const separator = path.includes("?") ? "&" : "?";

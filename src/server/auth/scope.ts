@@ -160,3 +160,26 @@ export async function getWorkOrderScopeCondition(actor: Actor): Promise<SQL | un
 export function assertSiteInScope(scope: SiteScope, siteId: string): boolean {
   return scope.all || scope.ids.includes(siteId);
 }
+
+/**
+ * Vérifie l'accès à une intervention selon le périmètre work-order.
+ * Contrairement au périmètre site, une affectation ne donne accès qu'aux
+ * interventions affectées.
+ */
+export async function canAccessWorkOrder(
+  actor: Actor,
+  workOrderId: string,
+): Promise<boolean> {
+  const scope = await getWorkOrderScopeCondition(actor);
+  const conditions = [
+    eq(workOrders.id, workOrderId),
+    eq(workOrders.organizationId, actor.organizationId),
+  ];
+  if (scope) conditions.push(scope);
+  const rows = await db
+    .select({ id: workOrders.id })
+    .from(workOrders)
+    .where(and(...conditions))
+    .limit(1);
+  return Boolean(rows[0]);
+}

@@ -213,6 +213,14 @@ const WORK_ORDERS = [
 ];
 
 async function seed() {
+  // Remise à zéro privilégiée : les signatures sont normalement immuables.
+  await db.execute(sql`ALTER TABLE signatures DISABLE TRIGGER signatures_immutability`);
+  try {
+    await db.execute(sql`delete from signatures`);
+  } finally {
+    await db.execute(sql`ALTER TABLE signatures ENABLE TRIGGER signatures_immutability`);
+  }
+
   const existingOrg = await db
     .select({ id: organizations.id })
     .from(organizations)

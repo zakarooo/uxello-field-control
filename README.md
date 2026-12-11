@@ -162,6 +162,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Scorecard ECC — Phase 4](docs/ECC_EVAL_SCORECARD.md)
 - [Résultats ECC — Phase 4](docs/ECC_EVAL_RESULTS.md)
 - [Pilote ECC — Phase 5](docs/ECC_PILOT_PHASE5.md)
+- [Rapport P0 — isolation, stockage, anomalies](docs/P0_ECC_REPORT.md)
 
 ## Avertissements
 

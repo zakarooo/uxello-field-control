@@ -1,0 +1,212 @@
+# Rapport P0 — UXELLO FIELD CONTROL
+
+Date : 11 décembre 2026  
+Branche : `feat/ecc-pilot`  
+Commit de référence initial : `95532c7`  
+Périmètre : isolation documentaire, stockage compatible Vercel, tests des actions anomalies.
+
+## 1. État initial
+
+### Documents
+
+- Les fichiers étaient stockés dans `var/storage` via `src/server/storage/local.ts`.
+- La route `/api/documents/[attachmentId]` vérifiait l'organisation et le périmètre **site**, mais pas les permissions métier propres à chaque type de document.
+- Les liens document ↔ équipement, contrôle, anomalie, action corrective, mesure et procédure étaient résolus dans la route, sans helper testable.
+- Les rapports PDF utilisaient le périmètre site via `getReportDownload`.
+
+### Stockage
+
+- Dépendance directe au système de fichiers local.
+- Aucun adaptateur objet, aucune variable `STORAGE_DRIVER`.
+- Plusieurs actions importaient directement `@/server/storage/local`.
+- Aucune stratégie de migration vers un bucket.
+
+### Anomalies
+
+- Actions `create`, `resolve`, `validate`, `close` présentes.
+- Transactions et audit renforcés en Phase 5.
+- Aucun test E2E du cycle complet.
+- Aucun test négatif de rôle sur ce parcours.
+
+## 2. Vulnérabilités et défauts constatés
+
+| # | Défaut | Gravité |
+|---|---|---|
+| P0-1 | Un document équipement pouvait être téléchargé sans permission `equipment:read` si le site était dans le périmètre. | Élevée |
+| P0-2 | Les pièces jointes de contrôle/mesure étaient accessibles avec le seul périmètre site, sans contrôle d'affectation à l'intervention. | Élevée |
+| P0-3 | Les pièces jointes d'anomalie/action corrective ne vérifiaient pas `anomaly:read`. | Élevée |
+| P0-4 | Les rapports PDF étaient filtrés par site, pas par périmètre d'intervention. | Moyenne |
+| P0-5 | La logique d'autorisation documentaire était non testable et dupliquée dans la route. | Moyenne |
+| P0-6 | Le stockage local n'est pas persistant sur Vercel. | Critique |
+| P0-7 | Aucun test E2E des actions create/resolve/validate/close d'anomalie. | Élevée |
+| P0-8 | Le seed échouait après ajout des triggers d'immuabilité des signatures. | Élevée |
+
+## 3. Modifications réalisées
+
+### Isolation documentaire
+
+- Nouveau service `src/server/services/documents.ts` :
+  - résolution du lien document ;
+  - vérification de l'organisation ;
+  - vérification de la permission métier ;
+  - vérification du périmètre site ou intervention ;
+  - refus uniforme en 404.
+- Route `/api/documents/[attachmentId]` réduite à : authentification → autorisation → lecture → audit → réponse.
+- `canAccessWorkOrder` ajouté dans `src/server/auth/scope.ts` pour appliquer le périmètre intervention.
+- `getReportDownload` filtre désormais par périmètre intervention, plus par site.
+
+Règles appliquées :
+
+| Type de document | Permission minimale | Périmètre |
+|---|---|---|
+| Document équipement | `equipment:read` | site |
+| Pièce jointe de contrôle | `work_order:execute` / `manage` / `validation:perform` / `anomaly:read` | intervention affectée |
+| Pièce jointe de mesure | idem contrôle | intervention affectée |
+| Pièce jointe d'anomalie | `anomaly:read` | intervention ou site |
+| Pièce jointe d'action corrective | `anomaly:read` | intervention ou site |
+| Document de procédure | `procedure:read` | organisation |
+
+### Stockage compatible Vercel
+
+- Nouvelle abstraction :
+  - `src/server/storage/index.ts` : sélection `local` ou `s3`.
+  - `src/server/storage/local.ts` : développement/test.
+  - `src/server/storage/s3.ts` : S3-compatible privé (`PutObject`, `GetObject`, `DeleteObject`).
+  - `src/server/storage/core.ts` : types, clés, validation MIME/magic bytes, SHA-256.
+- Tous les imports métier utilisent désormais `@/server/storage`.
+- `STORAGE_DRIVER=local` reste la valeur par défaut.
+- `STORAGE_DRIVER=s3` nécessite `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
+- Aucun bucket externe n'a été activé ni facturé.
+
+### Tests anomalies
+
+- Nouveau test E2E `tests/e2e/zz-anomaly-actions.spec.ts` :
+  - création d'une anomalie critique par admin ;
+  - vérification qu'un technicien ne peut ni résoudre, ni valider, ni clôturer ;
+  - résolution avec preuve ;
+  - validation par QSE ;
+  - clôture par admin ;
+  - conservation de la validation humaine.
+
+### Seed
+
+- Nettoyage privilégié des signatures avant suppression des utilisateurs, avec trigger temporairement désactivé.
+- Le seed DEMO fonctionne à nouveau.
+
+## 4. Fichiers modifiés
+
+- `src/server/services/documents.ts` (nouveau)
+- `src/server/storage/index.ts` (nouveau)
+- `src/server/storage/s3.ts` (nouveau)
+- `src/server/storage/core.ts` (nouveau)
+- `src/server/storage/local.ts`
+- `src/server/auth/scope.ts`
+- `src/server/services/reports.ts`
+- `src/app/api/documents/[attachmentId]/route.ts`
+- `src/app/api/reports/[versionId]/route.ts`
+- `src/server/actions/catalog.ts`
+- `src/server/actions/execution.ts`
+- `src/server/actions/procedures.ts`
+- `src/server/actions/quality.ts`
+- `src/lib/env.ts`
+- `next.config.ts`
+- `scripts/seed.ts`
+- `.env.example`
+- `package.json` / `package-lock.json` (AWS SDK S3)
+- tests : `document-access.test.ts`, `storage-driver.test.ts`, `storage.test.ts`, `zz-anomaly-actions.spec.ts`
+
+## 5. Tests exécutés et résultats
+
+| Commande | Résultat |
+|---|---|
+| `npm run test:unit` | 8 fichiers, **43 tests réussis** |
+| `npm run test:integration` | 7 fichiers, **40 tests réussis** |
+| `npm run test:e2e` | **20 tests réussis** |
+| `npm run build` | Compilation réussie |
+| `npm run verify` | **Chaîne complète réussie** |
+| `npm run db:seed` | Réussi |
+
+Tests d'isolation :
+
+- organisation différente → 404 ;
+- site différent → 404 ;
+- permission équipement absente → 404 ;
+- pièce jointe de contrôle pour utilisateur non affecté → 404 ;
+- permission d'exécution absente → 404.
+
+## 6. Risques résiduels
+
+- Le bucket S3/R2 n'a pas été configuré : le driver `s3` est compilé mais **non testé contre un vrai bucket**.
+- Aucun script de migration local → objet n'est fourni dans ce lot.
+- Les anciens fichiers locaux n'ont pas été supprimés.
+- Les tests d'actions anomalies sont E2E ; ils ne couvrent pas l'échec de transaction ou la concurrence.
+- Le déclenchement d'une erreur d'audit après mutation reste possible pour certaines actions non critiques.
+- Les URLs signées ne sont pas utilisées : le téléchargement reste proxifié et authentifié par l'application.
+
+## 7. Compatibilité Vercel
+
+| Élément | État |
+|---|---|
+| Abstraction de stockage | **Prête** |
+| Driver local | Développement/test |
+| Driver S3-compatible | Compilé, non testé contre un bucket |
+| Stockage local en production | Refusé par conception si `STORAGE_DRIVER=s3` |
+| Génération PDF | Compatible objet via `storeBuffer` |
+| Téléchargement | Route serveur authentifiée, pas d'URL publique |
+| Variables | Documentées dans `.env.example` |
+
+**Conclusion Vercel :** l'application n'est plus structurellement liée au disque local, mais le stockage externe doit être configuré et testé avant un déploiement réel.
+
+### Comparaison R2 / Neon Object Storage
+
+| Critère | Cloudflare R2 | Neon Object Storage |
+|---|---|---|
+| Compatibilité S3 | Oui | À vérifier selon l'offre |
+| Bucket privé | Oui | À vérifier |
+| Egress | Avantage R2 | Selon offre |
+| Intégration Neon/Postgres | Non | Avantage si disponible |
+| Maturité | Élevée | Plus récente |
+| Coût | À confirmer selon région/usage | À confirmer selon offre |
+| Recommandation | **Option par défaut pour ce projet** | À évaluer si l'offre est disponible et validée |
+
+Aucun fournisseur n'a été activé. Le choix final doit être validé avant création de bucket ou migration.
+
+## 8. Migration et retour arrière
+
+### Migration future
+
+1. Créer un bucket privé.
+2. Configurer les variables S3 côté Vercel.
+3. Exécuter un inventaire des `attachments` et `report_versions`.
+4. Copier les objets **avec la même clé de stockage**.
+5. Vérifier SHA-256 et taille.
+6. Basculer `STORAGE_DRIVER=s3` en préproduction.
+7. Tester upload, lecture, suppression, PDF et documents.
+8. Conserver les fichiers locaux jusqu'à validation complète.
+
+### Retour arrière
+
+- Repasser `STORAGE_DRIVER=local`.
+- Les fichiers locaux n'ont pas été supprimés.
+- Aucune migration de données n'a été appliquée.
+- Aucun bucket n'a été créé.
+
+## 9. Décision GO / NO GO
+
+### GO
+
+- Isolation documentaire renforcée et testée.
+- Permissions métier et périmètres vérifiés côté serveur.
+- Abstraction de stockage en place, sans dépendance métier au fournisseur.
+- Cycle de vie des anomalies couvert par un test E2E avec validation humaine.
+- Seed DEMO fonctionnel après triggers.
+
+### NO GO
+
+- Déploiement Vercel réel sans bucket configuré et testé.
+- Migration de fichiers sans sauvegarde et vérification SHA-256.
+- Suppression des fichiers locaux.
+- Activation d'un fournisseur payant sans autorisation.
+- Élargissement des droits des agents ou automatisation d'une validation critique.
+
+**Décision : GO pour le code P0 et les tests locaux. NO GO pour l'activation du stockage externe et le déploiement tant que la migration n'a pas été validée.**

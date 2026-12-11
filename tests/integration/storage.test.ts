@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { deleteDocument, readDocument, storeDocument } from "@/server/storage/local";
+import {
+  deleteDocument as deleteViaAdapter,
+  readDocument as readViaAdapter,
+  storeBuffer as storeBufferViaAdapter,
+} from "@/server/storage";
 
 const createdKeys: string[] = [];
 
@@ -43,5 +48,19 @@ describe("stockage privé des documents", () => {
       type: "application/pdf",
     });
     await expect(storeDocument(file, `test-${randomUUID()}`)).rejects.toThrow(/10 Mo/);
+  });
+
+  it("dispatche le stockage local via l'abstraction de stockage", async () => {
+    const stored = await storeBufferViaAdapter({
+      buffer: Buffer.from("%PDF-1.4\nDocument adaptateur\n%%EOF"),
+      organizationId: `test-${randomUUID()}`,
+      mimeType: "application/pdf",
+      fileName: "adaptateur.pdf",
+      extension: "pdf",
+    });
+    createdKeys.push(stored.storageKey);
+    const content = await readViaAdapter(stored.storageKey);
+    expect(content.toString("utf8")).toContain("Document adaptateur");
+    await deleteViaAdapter(stored.storageKey);
   });
 });

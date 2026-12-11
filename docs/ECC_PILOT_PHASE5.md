@@ -79,8 +79,19 @@ Migration `0009_dusty_gressill.sql` :
 - **`role_code` DEMO** : mécanisme appliqué mais règles DEMO non restrictives.
 - **Isolation objet par objet des documents/PDF** : non modifiée.
 
+## Volet P0 — isolation documentaire, stockage et actions anomalies
+
+Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
+
+- Autorisation documentaire centralisée dans `src/server/services/documents.ts`.
+- Permissions métier et périmètre intervention vérifiés pour chaque type de document.
+- Rapports PDF filtrés par périmètre intervention.
+- Abstraction de stockage `local`/`s3` avec driver S3-compatible non activé.
+- Test E2E du cycle de vie complet d'une anomalie critique avec validation QSE humaine.
+- Tests négatifs d'isolation entre organisations, sites et interventions.
+
 ## Décision
 
 - **GO** pour conserver les agents en lecture seule.
-- **GO** pour la suite des corrections ciblées.
-- **NO GO** pour la production, le déploiement Vercel, l'élargissement des droits d'écriture ou une validation métier automatisée tant que le stockage, les tests d'actions et l'isolation objet par objet ne sont pas traités.
+- **GO** pour le code P0 et les tests locaux.
+- **NO GO** pour la production, le déploiement Vercel, l'élargissement des droits d'écriture ou une validation métier automatisée tant que le bucket externe, la migration des fichiers et les tests de concurrence ne sont pas traités.
