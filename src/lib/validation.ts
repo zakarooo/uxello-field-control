@@ -94,6 +94,7 @@ export const equipmentCategoryFormSchema = z.object({
 export const procedureFormSchema = z.object({
   reference: code,
   title: z.string().trim().min(2, "Titre trop court").max(200),
+  technicalDomainId: uuid.optional().or(z.literal("")).transform((value) => value || null),
   equipmentCategoryId: uuid.optional().or(z.literal("")).transform((value) => value || null),
   interventionType: z.enum([
     "preventive",
@@ -142,6 +143,75 @@ export const procedureStepFormSchema = z.object({
   commentNonConforme: optionalText,
   commentNonApplicable: optionalText,
   commentNonTeste: optionalText,
+});
+
+export const procedureModeContentSchema = z.object({
+  objective: optionalText,
+  scope: optionalText,
+  installationType: optionalText,
+  prerequisites: optionalText,
+  safetyConditions: optionalText,
+  returnToServiceConditions: optionalText,
+  anomalyManagement: optionalText,
+  changeReason: optionalText,
+});
+
+export const procedurePhaseFormSchema = z.object({
+  phase: z.enum(["preparation", "safety", "execution", "control", "return_to_service"]),
+  position: z.coerce.number().int().min(1).max(20).optional(),
+  title: z.string().trim().min(2, "Titre trop court").max(200),
+  description: optionalText,
+  objective: optionalText,
+});
+
+export const procedureRiskFormSchema = z.object({
+  phaseId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  equipmentId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  position: z.coerce.number().int().min(1).max(100).optional(),
+  hazard: z.string().trim().min(2, "Danger trop court").max(500),
+  cause: optionalText,
+  consequence: optionalText,
+  severity: z.enum(["low", "medium", "high", "critical"]),
+  probability: z.enum(["low", "medium", "high"]),
+  prevention: optionalText,
+  compensatingMeasure: optionalText,
+  residualRisk: optionalText,
+  sourceDocument: optionalText,
+});
+
+export const procedureSafetyMeasureFormSchema = z.object({
+  phaseId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  linkedRiskId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  position: z.coerce.number().int().min(1).max(100).optional(),
+  measureType: z.enum([
+    "consignation",
+    "neutralisation",
+    "balisage",
+    "compensation",
+    "verification",
+    "coordination",
+  ]),
+  description: z.string().trim().min(2, "Description trop courte").max(1000),
+  requiresAuthorization: checkbox,
+  verification: optionalText,
+  restoration: optionalText,
+});
+
+export const procedureResourceFormSchema = z.object({
+  resourceType: z.enum(["tool", "ppe", "skill", "habilitation", "document"]),
+  label: z.string().trim().min(2, "Libellé trop court").max(200),
+  reference: optionalText,
+  mandatory: checkbox,
+  notes: optionalText,
+});
+
+export const procedureReviewDecisionSchema = z.object({
+  decision: z.enum(["approved", "rejected"]),
+  comment: optionalText,
+});
+
+export const procedureSuspensionSchema = z.object({
+  reason: z.string().trim().min(5, "Motif trop court").max(1000),
 });
 
 export const workOrderFormSchema = z.object({

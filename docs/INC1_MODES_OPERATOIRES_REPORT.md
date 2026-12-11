@@ -4,7 +4,8 @@ Date : 11 décembre 2026
 Branche : `feat/modes-operatoires-inc1`  
 Base de départ : `feat/ecc-pilot` — `7ce53f6`  
 Commit de l'incrément : `e07fa77`  
-Statut : **développé et vérifié localement, non déployé, non migré en production**.
+Statut : **développé et vérifié localement, non déployé, non migré en production**.  
+Suite : l'incrément 2 ajoute le workflow de revue et la séparation des responsabilités — voir `docs/INC2_MODES_OPERATOIRES_REPORT.md`.
 
 ## 1. Objectif
 

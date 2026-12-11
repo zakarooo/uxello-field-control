@@ -4,8 +4,8 @@ import { FormActions, FormError, SelectField, TextField } from "@/components/for
 import { WORK_ORDER_TYPE_LABELS } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { createProcedureAction } from "@/server/actions/procedures";
-import { requireActor, requirePermission } from "@/server/auth/actor";
-import { getEquipmentCategories } from "@/server/services/procedures";
+import { requireActor, requireAnyPermission } from "@/server/auth/actor";
+import { getEquipmentCategories, getTechnicalDomains } from "@/server/services/procedures";
 
 export const metadata: Metadata = { title: "Nouvelle procédure" };
 
@@ -17,10 +17,11 @@ export default async function NewProcedurePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   const params = await searchParams;
   const error = Array.isArray(params.error) ? params.error[0] : params.error;
   const categories = await getEquipmentCategories(actor);
+  const domains = await getTechnicalDomains(actor);
 
   return (
     <>
@@ -39,6 +40,15 @@ export default async function NewProcedurePage({
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="Référence *" name="reference" required placeholder="PROC-SPR-002" />
               <TextField label="Titre *" name="title" required placeholder="Contrôle périodique…" />
+              <SelectField
+                label="Domaine technique"
+                name="technicalDomainId"
+                defaultValue=""
+                options={[
+                  { value: "", label: "Non spécifique" },
+                  ...domains.map((domain) => ({ value: domain.id, label: domain.label })),
+                ]}
+              />
               <SelectField
                 label="Famille d'équipement"
                 name="equipmentCategoryId"

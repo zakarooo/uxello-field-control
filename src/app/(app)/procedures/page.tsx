@@ -23,6 +23,7 @@ import {
 } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { can, requireActor } from "@/server/auth/actor";
+import { canAuthorProcedure } from "@/lib/procedure-workflow";
 import { getProceduresList } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -49,13 +50,13 @@ export default async function ProceduresPage({
         actions={
           <>
             <Badge tone="neutral">{procedures.length} procédure(s)</Badge>
+            {canAuthorProcedure(actor) ? (
+              <LinkButton href="/procedures/new">Nouvelle procédure</LinkButton>
+            ) : null}
             {can(actor, PERMISSIONS.PROCEDURE_MANAGE) ? (
-              <>
-                <LinkButton href="/procedures/categories" variant="secondary">
-                  Familles
-                </LinkButton>
-                <LinkButton href="/procedures/new">Nouvelle procédure</LinkButton>
-              </>
+              <LinkButton href="/procedures/categories" variant="secondary">
+                Familles
+              </LinkButton>
             ) : null}
           </>
         }

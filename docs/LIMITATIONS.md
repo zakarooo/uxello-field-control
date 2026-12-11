@@ -11,15 +11,15 @@ Encore non développé :
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
 
-## Limites des modes opératoires — incrément 1
+## Limites des modes opératoires — incréments 1 et 2
 
-- Les phases, risques, mesures de sécurité et ressources sont affichés en lecture seule ; leur saisie/révision arrive à l'incrément 2.
-- Les statuts `in_technical_review`, `in_qse_review`, `to_correct` et `suspended` ne sont pas encore ajoutés.
-- Les permissions de revue et de publication sont préparées mais les transitions ne sont pas encore appliquées.
-- L'exigence de complétude à la publication n'est pas encore active.
-- Le rapport PDF n'inclut pas encore le cadrage, les risques ni les mesures de sécurité.
+- Le rapport PDF n'inclut pas encore le cadrage, les phases, les risques ni les mesures de sécurité.
+- Le parcours complet multi-utilisateurs est couvert par les tests d'intégration, pas par un E2E navigateur multi-sessions.
+- Les versions `validated` héritées sans revues technique/QSE peuvent nécessiter une nouvelle version ou une reprise manuelle.
+- Les notifications aux validateurs ne sont pas encore envoyées.
+- La branche Neon de production n'a pas été migrée pour ces incréments.
 - L'exemple Q-Fuel est un brouillon fictif à compléter par un expert ; il ne contient aucune séquence universelle de neutralisation.
-- La branche Neon de production n'a pas été migrée pour cet incrément.
+- Les signatures de revue sont des signatures simples tracées, non qualifiées.
 
 ## Limites du lot 5
 

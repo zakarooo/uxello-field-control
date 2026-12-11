@@ -65,6 +65,7 @@ Le nom du bucket reste à fournir via `S3_BUCKET` ou `NEON_BUCKET`.
 - Données : **DEMO fictives** (14 interventions, 6 anomalies).
 - Variables : `DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env.neon.local` (ignoré par Git).
 - Next.js charge automatiquement `.env.production.local` en mode production : ce nom ne doit pas contenir les secrets Neon locaux. Les scripts utilisent explicitement `.env.neon.local`.
+- Les migrations `0010` à `0014` des modes opératoires ne sont **pas** appliquées à la branche Neon de production.
 
 Commandes de migration et de seed :
 

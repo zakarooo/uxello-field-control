@@ -1,6 +1,7 @@
 "use server";
 
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -8,9 +9,14 @@ import {
   attachments,
   equipmentCategories,
   procedureDocuments,
+  procedurePhases,
+  procedureResources,
+  procedureRisks,
+  procedureSafetyMeasures,
   procedureSteps,
   procedureVersions,
   procedures,
+  technicalDomains,
 } from "@/db/schema";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
@@ -20,7 +26,7 @@ import {
   procedureStepFormSchema,
   procedureVersionFormSchema,
 } from "@/lib/validation";
-import { requireActor, requirePermission } from "@/server/auth/actor";
+import { requireActor, requireAnyPermission, requirePermission } from "@/server/auth/actor";
 import { writeAudit } from "@/server/audit";
 import { generateChecklistsForWorkOrder } from "@/server/services/procedures";
 import { deleteDocument, storeDocument } from "@/server/storage";
@@ -135,7 +141,7 @@ async function loadVersion(versionId: string) {
   return { actor, version: rows[0] };
 }
 
-const editableStatuses = new Set(["draft", "in_review"]);
+const editableStatuses = new Set(["draft", "to_correct"]);
 
 /* -------------------------------------------------------------------------- */
 /* Procédures                                                                 */
@@ -143,9 +149,23 @@ const editableStatuses = new Set(["draft", "in_review"]);
 
 export async function createProcedureAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   const parsed = procedureFormSchema.safeParse(formObject(formData));
   if (!parsed.success) fail("/procedures/new", firstError(parsed.error));
+
+  if (parsed.data.technicalDomainId) {
+    const domain = await db
+      .select({ id: technicalDomains.id })
+      .from(technicalDomains)
+      .where(
+        and(
+          eq(technicalDomains.id, parsed.data.technicalDomainId),
+          eq(technicalDomains.organizationId, actor.organizationId),
+        ),
+      )
+      .limit(1);
+    if (!domain[0]) fail("/procedures/new", "Domaine technique invalide.");
+  }
 
   if (parsed.data.equipmentCategoryId) {
     const category = await db
@@ -167,6 +187,7 @@ export async function createProcedureAction(formData: FormData): Promise<void> {
       organizationId: actor.organizationId,
       reference: parsed.data.reference,
       title: parsed.data.title,
+      technicalDomainId: parsed.data.technicalDomainId,
       equipmentCategoryId: parsed.data.equipmentCategoryId,
       interventionType: parsed.data.interventionType,
       status: "draft",
@@ -195,7 +216,7 @@ export async function createProcedureAction(formData: FormData): Promise<void> {
 
 export async function updateProcedureAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   const procedureId = String(formData.get("procedureId") ?? "");
   const parsed = procedureFormSchema.safeParse(formObject(formData));
   if (!parsed.success) fail(`/procedures/${procedureId}/edit`, firstError(parsed.error));
@@ -206,6 +227,20 @@ export async function updateProcedureAction(formData: FormData): Promise<void> {
     .where(and(eq(procedures.id, procedureId), eq(procedures.organizationId, actor.organizationId)))
     .limit(1);
   if (!existing[0]) redirect("/forbidden");
+
+  if (parsed.data.technicalDomainId) {
+    const domain = await db
+      .select({ id: technicalDomains.id })
+      .from(technicalDomains)
+      .where(
+        and(
+          eq(technicalDomains.id, parsed.data.technicalDomainId),
+          eq(technicalDomains.organizationId, actor.organizationId),
+        ),
+      )
+      .limit(1);
+    if (!domain[0]) fail(`/procedures/${procedureId}/edit`, "Domaine technique invalide.");
+  }
 
   if (parsed.data.equipmentCategoryId) {
     const category = await db
@@ -226,6 +261,7 @@ export async function updateProcedureAction(formData: FormData): Promise<void> {
     .set({
       reference: parsed.data.reference,
       title: parsed.data.title,
+      technicalDomainId: parsed.data.technicalDomainId,
       equipmentCategoryId: parsed.data.equipmentCategoryId,
       interventionType: parsed.data.interventionType,
       updatedAt: new Date(),
@@ -246,7 +282,7 @@ export async function updateProcedureAction(formData: FormData): Promise<void> {
 
 export async function createProcedureVersionAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   const procedureId = String(formData.get("procedureId") ?? "");
 
   const procedure = await db
@@ -257,7 +293,17 @@ export async function createProcedureVersionAction(formData: FormData): Promise<
   if (!procedure[0]) redirect("/forbidden");
 
   const latest = await db
-    .select({ id: procedureVersions.id, versionNumber: procedureVersions.versionNumber })
+    .select({
+      id: procedureVersions.id,
+      versionNumber: procedureVersions.versionNumber,
+      objective: procedureVersions.objective,
+      scope: procedureVersions.scope,
+      installationType: procedureVersions.installationType,
+      prerequisites: procedureVersions.prerequisites,
+      safetyConditions: procedureVersions.safetyConditions,
+      returnToServiceConditions: procedureVersions.returnToServiceConditions,
+      anomalyManagement: procedureVersions.anomalyManagement,
+    })
     .from(procedureVersions)
     .where(eq(procedureVersions.procedureId, procedureId))
     .orderBy(desc(procedureVersions.versionNumber))
@@ -265,30 +311,140 @@ export async function createProcedureVersionAction(formData: FormData): Promise<
 
   const nextVersion = (latest[0]?.versionNumber ?? 0) + 1;
 
-  const [created] = await db
-    .insert(procedureVersions)
-    .values({
-      procedureId,
-      versionNumber: nextVersion,
-      status: "draft",
-      authorId: actor.userId,
-      summary: latest[0]
-        ? `Nouvelle version basée sur la version ${latest[0].versionNumber}.`
-        : "Version initiale.",
-    })
-    .returning({ id: procedureVersions.id });
+  const created = await db.transaction(async (tx) => {
+    const [newVersion] = await tx
+      .insert(procedureVersions)
+      .values({
+        procedureId,
+        versionNumber: nextVersion,
+        status: "draft",
+        authorId: actor.userId,
+        summary: latest[0]
+          ? `Nouvelle version basée sur la version ${latest[0].versionNumber}.`
+          : "Version initiale.",
+        ...(latest[0]
+          ? {
+              objective: latest[0].objective,
+              scope: latest[0].scope,
+              installationType: latest[0].installationType,
+              prerequisites: latest[0].prerequisites,
+              safetyConditions: latest[0].safetyConditions,
+              returnToServiceConditions: latest[0].returnToServiceConditions,
+              anomalyManagement: latest[0].anomalyManagement,
+            }
+          : {}),
+      })
+      .returning({ id: procedureVersions.id });
 
-  if (latest[0]) {
-    const previousSteps = await db
-      .select()
-      .from(procedureSteps)
-      .where(eq(procedureSteps.procedureVersionId, latest[0].id))
-      .orderBy(procedureSteps.position);
+    if (!latest[0]) return newVersion;
+
+    const [previousPhases, previousSteps, previousRisks, previousSafety, previousResources] =
+      await Promise.all([
+        tx
+          .select()
+          .from(procedurePhases)
+          .where(eq(procedurePhases.procedureVersionId, latest[0].id))
+          .orderBy(procedurePhases.position),
+        tx
+          .select()
+          .from(procedureSteps)
+          .where(eq(procedureSteps.procedureVersionId, latest[0].id))
+          .orderBy(procedureSteps.position),
+        tx
+          .select()
+          .from(procedureRisks)
+          .where(eq(procedureRisks.procedureVersionId, latest[0].id))
+          .orderBy(procedureRisks.position),
+        tx
+          .select()
+          .from(procedureSafetyMeasures)
+          .where(eq(procedureSafetyMeasures.procedureVersionId, latest[0].id))
+          .orderBy(procedureSafetyMeasures.position),
+        tx
+          .select()
+          .from(procedureResources)
+          .where(eq(procedureResources.procedureVersionId, latest[0].id)),
+      ]);
+
+    const phaseIdMap = new Map<string, string>();
+    if (previousPhases.length > 0) {
+      const phasesToInsert = previousPhases.map((phase) => {
+        const id = randomUUID();
+        phaseIdMap.set(phase.id, id);
+        return {
+          id,
+          procedureVersionId: newVersion.id,
+          phase: phase.phase,
+          position: phase.position,
+          title: phase.title,
+          description: phase.description,
+          objective: phase.objective,
+        };
+      });
+      await tx.insert(procedurePhases).values(phasesToInsert);
+    }
+
+    const riskIdMap = new Map<string, string>();
+    if (previousRisks.length > 0) {
+      const risksToInsert = previousRisks.map((risk) => {
+        const id = randomUUID();
+        riskIdMap.set(risk.id, id);
+        return {
+          id,
+          procedureVersionId: newVersion.id,
+          phaseId: risk.phaseId ? phaseIdMap.get(risk.phaseId) ?? null : null,
+          equipmentId: risk.equipmentId,
+          position: risk.position,
+          hazard: risk.hazard,
+          cause: risk.cause,
+          consequence: risk.consequence,
+          severity: risk.severity,
+          probability: risk.probability,
+          prevention: risk.prevention,
+          compensatingMeasure: risk.compensatingMeasure,
+          residualRisk: risk.residualRisk,
+          sourceDocument: risk.sourceDocument,
+        };
+      });
+      await tx.insert(procedureRisks).values(risksToInsert);
+    }
+
+    if (previousSafety.length > 0) {
+      await tx.insert(procedureSafetyMeasures).values(
+        previousSafety.map((measure) => ({
+          procedureVersionId: newVersion.id,
+          phaseId: measure.phaseId ? phaseIdMap.get(measure.phaseId) ?? null : null,
+          linkedRiskId: measure.linkedRiskId
+            ? riskIdMap.get(measure.linkedRiskId) ?? null
+            : null,
+          position: measure.position,
+          measureType: measure.measureType,
+          description: measure.description,
+          requiresAuthorization: measure.requiresAuthorization,
+          verification: measure.verification,
+          restoration: measure.restoration,
+        })),
+      );
+    }
+
+    if (previousResources.length > 0) {
+      await tx.insert(procedureResources).values(
+        previousResources.map((resource) => ({
+          procedureVersionId: newVersion.id,
+          resourceType: resource.resourceType,
+          label: resource.label,
+          reference: resource.reference,
+          mandatory: resource.mandatory,
+          notes: resource.notes,
+        })),
+      );
+    }
 
     if (previousSteps.length > 0) {
-      await db.insert(procedureSteps).values(
+      await tx.insert(procedureSteps).values(
         previousSteps.map((step) => ({
-          procedureVersionId: created.id,
+          procedureVersionId: newVersion.id,
+          phaseId: step.phaseId ? phaseIdMap.get(step.phaseId) ?? null : null,
           position: step.position,
           title: step.title,
           description: step.description,
@@ -299,10 +455,18 @@ export async function createProcedureVersionAction(formData: FormData): Promise<
           measurementUnit: step.measurementUnit,
           requiresPhoto: step.requiresPhoto,
           requiresSignature: step.requiresSignature,
+          conditionRule: step.conditionRule,
+          conditionLabel: step.conditionLabel,
+          commentTemplates: step.commentTemplates,
+          stepKind: step.stepKind,
+          isHoldPoint: step.isHoldPoint,
+          measurementThresholdId: step.measurementThresholdId,
         })),
       );
     }
-  }
+
+    return newVersion;
+  });
 
   await audit(actor, "create", "procedure_version", created.id, {
     procedureId,
@@ -315,7 +479,7 @@ export async function createProcedureVersionAction(formData: FormData): Promise<
 export async function updateProcedureVersionAction(formData: FormData): Promise<void> {
   const versionId = String(formData.get("versionId") ?? "");
   const { actor, version } = await loadVersion(versionId);
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   if (!version) redirect("/forbidden");
   if (!editableStatuses.has(version.status)) {
     fail(`/procedures/${version.procedureId}/versions/${versionId}`, "Cette version n'est plus modifiable.");
@@ -340,86 +504,6 @@ export async function updateProcedureVersionAction(formData: FormData): Promise<
   redirect(`/procedures/${version.procedureId}/versions/${versionId}`);
 }
 
-export async function transitionProcedureVersionAction(formData: FormData): Promise<void> {
-  const versionId = String(formData.get("versionId") ?? "");
-  const transition = String(formData.get("transition") ?? "");
-  const { actor, version } = await loadVersion(versionId);
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
-  if (!version) redirect("/forbidden");
-
-  const path = `/procedures/${version.procedureId}/versions/${versionId}`;
-
-  if (transition === "submit") {
-    if (version.status !== "draft") fail(path, "Seule une version brouillon peut être soumise en revue.");
-    await db
-      .update(procedureVersions)
-      .set({ status: "in_review", updatedAt: new Date() })
-      .where(eq(procedureVersions.id, versionId));
-    await audit(actor, "update", "procedure_version", versionId, { status: "in_review" });
-  } else if (transition === "validate") {
-    if (version.status !== "in_review") fail(path, "Seule une version en revue peut être validée.");
-    await db
-      .update(procedureVersions)
-      .set({
-        status: "validated",
-        validatorId: actor.userId,
-        updatedAt: new Date(),
-      })
-      .where(eq(procedureVersions.id, versionId));
-    await audit(actor, "validate", "procedure_version", versionId, { status: "validated" });
-  } else if (transition === "publish") {
-    if (version.status !== "validated") fail(path, "Seule une version validée peut être publiée.");
-    const stepCount = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(procedureSteps)
-      .where(eq(procedureSteps.procedureVersionId, versionId));
-    if ((stepCount[0]?.count ?? 0) === 0) fail(path, "Ajoutez au moins une étape avant publication.");
-
-    await db.transaction(async (tx) => {
-      await tx
-        .update(procedureVersions)
-        .set({ status: "archived", archivedAt: new Date(), updatedAt: new Date() })
-        .where(
-          and(
-            eq(procedureVersions.procedureId, version.procedureId),
-            eq(procedureVersions.status, "published"),
-            ne(procedureVersions.id, versionId),
-          ),
-        );
-      await tx
-        .update(procedureVersions)
-        .set({
-          status: "published",
-          publishedAt: new Date(),
-          validatorId: actor.userId,
-          updatedAt: new Date(),
-        })
-        .where(eq(procedureVersions.id, versionId));
-      await tx
-        .update(procedures)
-        .set({ status: "published", updatedAt: new Date() })
-        .where(eq(procedures.id, version.procedureId));
-    });
-    await audit(actor, "validate", "procedure_version", versionId, { status: "published" });
-  } else if (transition === "archive") {
-    if (version.status !== "published") fail(path, "Seule une version publiée peut être archivée.");
-    await db
-      .update(procedureVersions)
-      .set({ status: "archived", archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(procedureVersions.id, versionId));
-    await db
-      .update(procedures)
-      .set({ status: "archived", updatedAt: new Date() })
-      .where(eq(procedures.id, version.procedureId));
-    await audit(actor, "update", "procedure_version", versionId, { status: "archived" });
-  } else {
-    fail(path, "Transition inconnue.");
-  }
-
-  revalidateProcedure(version.procedureId, versionId);
-  redirect(path);
-}
-
 /* -------------------------------------------------------------------------- */
 /* Étapes                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -427,7 +511,7 @@ export async function transitionProcedureVersionAction(formData: FormData): Prom
 export async function addProcedureStepAction(formData: FormData): Promise<void> {
   const versionId = String(formData.get("versionId") ?? "");
   const { actor, version } = await loadVersion(versionId);
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   if (!version) redirect("/forbidden");
   const path = `/procedures/${version.procedureId}/versions/${versionId}`;
   if (!editableStatuses.has(version.status)) fail(path, "Cette version n'est plus modifiable.");
@@ -481,7 +565,7 @@ export async function updateProcedureStepAction(formData: FormData): Promise<voi
   const stepId = String(formData.get("stepId") ?? "");
   const versionId = String(formData.get("versionId") ?? "");
   const { actor, version } = await loadVersion(versionId);
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   if (!version) redirect("/forbidden");
   const path = `/procedures/${version.procedureId}/versions/${versionId}`;
   if (!editableStatuses.has(version.status)) fail(path, "Cette version n'est plus modifiable.");
@@ -532,7 +616,7 @@ export async function deleteProcedureStepAction(formData: FormData): Promise<voi
   const stepId = String(formData.get("stepId") ?? "");
   const versionId = String(formData.get("versionId") ?? "");
   const { actor, version } = await loadVersion(versionId);
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   if (!version) redirect("/forbidden");
   const path = `/procedures/${version.procedureId}/versions/${versionId}`;
   if (!editableStatuses.has(version.status)) fail(path, "Cette version n'est plus modifiable.");
@@ -566,7 +650,7 @@ export async function deleteProcedureStepAction(formData: FormData): Promise<voi
 export async function uploadProcedureDocumentAction(formData: FormData): Promise<void> {
   const versionId = String(formData.get("versionId") ?? "");
   const { actor, version } = await loadVersion(versionId);
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   if (!version) redirect("/forbidden");
   const path = `/procedures/${version.procedureId}/versions/${versionId}`;
   if (!editableStatuses.has(version.status)) fail(path, "Cette version n'est plus modifiable.");

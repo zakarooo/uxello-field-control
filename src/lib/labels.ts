@@ -54,8 +54,12 @@ export const EQUIPMENT_STATUS_LABELS: Record<string, string> = {
 export const PROCEDURE_STATUS_LABELS: Record<string, string> = {
   draft: "Brouillon",
   in_review: "En revue",
+  in_technical_review: "En revue technique",
+  in_qse_review: "En revue QSE",
+  to_correct: "À corriger",
   validated: "Validée",
   published: "Publiée",
+  suspended: "Suspendue",
   archived: "Archivée",
 };
 

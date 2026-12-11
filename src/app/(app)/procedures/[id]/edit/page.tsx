@@ -5,8 +5,8 @@ import { FormActions, FormError, SelectField, TextField } from "@/components/for
 import { WORK_ORDER_TYPE_LABELS } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { updateProcedureAction } from "@/server/actions/procedures";
-import { requireActor, requirePermission } from "@/server/auth/actor";
-import { getEquipmentCategories, getProcedureDetail } from "@/server/services/procedures";
+import { requireActor, requireAnyPermission } from "@/server/auth/actor";
+import { getEquipmentCategories, getProcedureDetail, getTechnicalDomains } from "@/server/services/procedures";
 
 export const metadata: Metadata = { title: "Modifier la procédure" };
 
@@ -20,13 +20,14 @@ export default async function EditProcedurePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
-  requirePermission(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  requireAnyPermission(actor, [PERMISSIONS.PROCEDURE_MANAGE, PERMISSIONS.PROCEDURE_AUTHOR]);
   const { id } = await params;
   const detail = await getProcedureDetail(actor, id);
   if (!detail) notFound();
   const query = await searchParams;
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
   const categories = await getEquipmentCategories(actor);
+  const domains = await getTechnicalDomains(actor);
 
   return (
     <>
@@ -46,6 +47,15 @@ export default async function EditProcedurePage({
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="Référence *" name="reference" defaultValue={detail.procedure.reference} required />
               <TextField label="Titre *" name="title" defaultValue={detail.procedure.title} required />
+              <SelectField
+                label="Domaine technique"
+                name="technicalDomainId"
+                defaultValue={detail.procedure.technicalDomainId ?? ""}
+                options={[
+                  { value: "", label: "Non spécifique" },
+                  ...domains.map((domain) => ({ value: domain.id, label: domain.label })),
+                ]}
+              />
               <SelectField
                 label="Famille d'équipement"
                 name="equipmentCategoryId"

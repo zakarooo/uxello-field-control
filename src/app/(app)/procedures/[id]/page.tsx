@@ -16,10 +16,10 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { FormError } from "@/components/form-fields";
-import { PERMISSIONS } from "@/lib/permissions";
 import { WORK_ORDER_TYPE_LABELS, formatDate, labelFor } from "@/lib/labels";
 import { createProcedureVersionAction } from "@/server/actions/procedures";
-import { can, requireActor } from "@/server/auth/actor";
+import { requireActor } from "@/server/auth/actor";
+import { canAuthorProcedure } from "@/lib/procedure-workflow";
 import { getProcedureDetail } from "@/server/services/procedures";
 
 export const metadata: Metadata = { title: "Fiche procédure" };
@@ -39,7 +39,7 @@ export default async function ProcedureDetailPage({
   if (!detail) notFound();
   const query = await searchParams;
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
-  const canManage = can(actor, PERMISSIONS.PROCEDURE_MANAGE);
+  const canManage = canAuthorProcedure(actor);
 
   return (
     <>
@@ -144,6 +144,9 @@ export default async function ProcedureDetailPage({
           <CardContent>
             <dl className="grid gap-4">
               <DefinitionItem label="Référence">{detail.procedure.reference}</DefinitionItem>
+              <DefinitionItem label="Domaine technique">
+                {detail.procedure.technicalDomainName ?? "—"}
+              </DefinitionItem>
               <DefinitionItem label="Famille">{detail.procedure.categoryName ?? "—"}</DefinitionItem>
               <DefinitionItem label="Type d'intervention">
                 {labelFor(WORK_ORDER_TYPE_LABELS, detail.procedure.interventionType)}

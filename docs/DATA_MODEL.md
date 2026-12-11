@@ -20,6 +20,9 @@ Le schéma complet est défini dans `src/db/schema.ts` et versionné dans `drizz
 - Migration `0009_dusty_gressill` : horodatage de validation d'anomalie, immuabilité des signatures et transitions de validation, garde d'insertion des versions de rapport.
 - Migration `0010_early_avengers` : domaines techniques, phases, risques, mesures de sécurité, ressources et revues des modes opératoires.
 - Migration `0011_procedure_modes_guards` : immuabilité des nouvelles tables et protection des nouvelles colonnes des versions publiées.
+- Migration `0012_lying_switch` : statuts de revue technique/QSE, `to_correct`, `suspended` et compteur `review_cycle`.
+- Migration `0013_procedure_workflow_guards` : suspension, reprise et immuabilité du contenu.
+- Migration `0014_procedure_suspension_guard_fix` : correction du garde de suspension.
 
 ## Organisation et identité
 
@@ -71,7 +74,9 @@ Les documents sont stockés hors de `public/`, sous `var/storage/`, avec une cl�
 | `procedure_resources` | Outillage, EPI, compétences, habilitations et documents |
 | `procedure_reviews` | Revues technique et QSE, décisions et signatures |
 
-Statuts : `draft`, `in_review`, `validated`, `published`, `archived`.
+Statuts : `draft`, `in_review` (héritage), `in_technical_review`, `in_qse_review`, `to_correct`, `validated`, `published`, `suspended`, `archived`.
+
+Chaque version porte un `review_cycle` incrémenté lors d'une resoumission après corrections. Les revues technique et QSE sont enregistrées dans `procedure_reviews`, avec signature et décision.
 
 Une version `published` ne peut plus être modifiée que pour être archivée. Une version `archived` est totalement immuable. Une nouvelle version doit être créée pour toute évolution. Les triggers protègent également les étapes, documents, phases, risques, mesures de sécurité et ressources rattachés à une version publiée ou archivée. Les revues sont append-only.
 

@@ -3,8 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowUpRight,
-  CheckCircle2,
   FileText,
   ListChecks,
   Plus,
@@ -27,18 +25,24 @@ import {
 import { FormError, SuccessNotice } from "@/components/form-fields";
 import { StepRulesFields } from "@/components/step-rules-fields";
 import { ProcedureModeSections } from "@/components/procedure-modes-sections";
-import { PERMISSIONS } from "@/lib/permissions";
+import { ProcedureModeEditor } from "@/components/procedure-mode-editor";
+import { ProcedureWorkflowActions } from "@/components/procedure-workflow-actions";
 import { formatDate, formatDateTime } from "@/lib/labels";
 import {
   addProcedureStepAction,
   deleteProcedureStepAction,
-  transitionProcedureVersionAction,
   updateProcedureStepAction,
   updateProcedureVersionAction,
   uploadProcedureDocumentAction,
 } from "@/server/actions/procedures";
-import { can, requireActor } from "@/server/auth/actor";
-import { getProcedureVersionDetail } from "@/server/services/procedures";
+import { requireActor } from "@/server/auth/actor";
+import { getProcedureVersionDetail } from "@/server/services/procedures";import {
+  canAuthorProcedure,
+  canPublishProcedure,
+  canReviewQse,
+  canReviewTechnical,
+  canSuspendProcedure,
+} from "@/lib/procedure-workflow";
 
 export const metadata: Metadata = { title: "Version de procédure" };
 
@@ -50,13 +54,6 @@ const controlTypes = [
   { value: "functional", label: "Essai fonctionnel" },
   { value: "documentary", label: "Documentaire" },
 ];
-
-const transitions: Record<string, { label: string; transition: string; tone: "primary" | "secondary" }> = {
-  draft: { label: "Soumettre en revue", transition: "submit", tone: "primary" },
-  in_review: { label: "Valider la version", transition: "validate", tone: "primary" },
-  validated: { label: "Publier la version", transition: "publish", tone: "primary" },
-  published: { label: "Archiver la version", transition: "archive", tone: "secondary" },
-};
 
 export default async function ProcedureVersionPage({
   params,
@@ -72,9 +69,19 @@ export default async function ProcedureVersionPage({
   const query = await searchParams;
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
   const uploaded = query.upload === "ok";
-  const canManage = can(actor, PERMISSIONS.PROCEDURE_MANAGE);
-  const editable = detail.version.status === "draft" || detail.version.status === "in_review";
-  const transition = transitions[detail.version.status];
+  const canManage = canAuthorProcedure(actor);
+  const canTechnical = canReviewTechnical(actor);
+  const canQse = canReviewQse(actor);
+  const canPublish = canPublishProcedure(actor);
+  const canSuspend = canSuspendProcedure(actor);
+  const editable = ["draft", "to_correct"].includes(detail.version.status);
+  const showEditor = editable && canManage;
+  const workflowReviews = detail.reviews.map((review) => ({
+    level: review.level,
+    reviewCycle: review.reviewCycle,
+    reviewerId: review.reviewerId,
+    decision: review.decision,
+  }));
 
   return (
     <>
@@ -92,25 +99,27 @@ export default async function ProcedureVersionPage({
         eyebrow={`${detail.version.procedureReference} · v${detail.version.versionNumber}`}
         title={detail.version.procedureTitle}
         description={`Version ${detail.version.versionNumber} · ${detail.version.categoryName ?? "Famille non spécifique"}`}
-        actions={
-          <>
-            <StatusBadge kind="procedure" value={detail.version.status} />
-            {canManage && transition ? (
-              <form action={transitionProcedureVersionAction}>
-                <input type="hidden" name="versionId" value={detail.version.id} />
-                <input type="hidden" name="transition" value={transition.transition} />
-                <Button type="submit" variant={transition.tone}>
-                  {transition.transition === "publish" ? <CheckCircle2 className="size-4" aria-hidden="true" /> : <ArrowUpRight className="size-4" aria-hidden="true" />}
-                  {transition.label}
-                </Button>
-              </form>
-            ) : null}
-          </>
-        }
+        actions={<StatusBadge kind="procedure" value={detail.version.status} />}
       />
 
       <FormError message={error} />
       <SuccessNotice message={uploaded ? "Document de procédure enregistré." : null} />
+
+      <div className="mb-4">
+        <ProcedureWorkflowActions
+          versionId={detail.version.id}
+          status={detail.version.status}
+          reviewCycle={detail.version.reviewCycle}
+          actorId={actor.userId}
+          authorId={detail.version.authorId}
+          reviews={workflowReviews}
+          canAuthor={canManage}
+          canTechnical={canTechnical}
+          canQse={canQse}
+          canPublish={canPublish}
+          canSuspend={canSuspend}
+        />
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
         <div className="space-y-4">
@@ -339,7 +348,7 @@ export default async function ProcedureVersionPage({
               <InlineNotice tone="warning" title="Exemple fictif">
                 Toute procédure doit être validée par un expert métier avant usage réel.
               </InlineNotice>
-              <p>Workflow : brouillon → en revue → validée → publiée → archivée.</p>
+              <p>Workflow : brouillon → revue technique → revue QSE → validée → publiée → suspendue/reprise → archivée.</p>
               <p>Une version publiée ou archivée ne peut plus être modifiée. Créez une nouvelle version.</p>
               {canManage ? (
                 <LinkButton href={`/procedures/${id}`} variant="secondary" size="sm">
@@ -352,7 +361,11 @@ export default async function ProcedureVersionPage({
       </div>
 
       <div className="mt-4">
-        <ProcedureModeSections detail={detail} />
+        {showEditor ? (
+          <ProcedureModeEditor detail={detail} />
+        ) : (
+          <ProcedureModeSections detail={detail} />
+        )}
       </div>
     </>
   );

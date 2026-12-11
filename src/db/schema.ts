@@ -54,8 +54,12 @@ export const equipmentStatusEnum = pgEnum("equipment_status", [
 export const procedureStatusEnum = pgEnum("procedure_status", [
   "draft",
   "in_review",
+  "in_technical_review",
+  "in_qse_review",
+  "to_correct",
   "validated",
   "published",
+  "suspended",
   "archived",
 ]);
 
@@ -693,6 +697,7 @@ export const procedureVersions = pgTable(
       .references(() => procedures.id, { onDelete: "cascade" }),
     versionNumber: integer("version_number").notNull(),
     status: procedureStatusEnum("status").notNull().default("draft"),
+    reviewCycle: integer("review_cycle").notNull().default(1),
     applicationDate: date("application_date"),
     authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
     validatorId: text("validator_id").references(() => users.id, { onDelete: "set null" }),

@@ -74,6 +74,8 @@ export type ProcedureDetail = {
     status: string;
     interventionType: string;
     equipmentCategoryId: string | null;
+    technicalDomainId: string | null;
+    technicalDomainName: string | null;
     categoryName: string | null;
     createdAt: Date;
     updatedAt: Date;
@@ -104,12 +106,15 @@ export async function getProcedureDetail(
       status: procedures.status,
       interventionType: procedures.interventionType,
       equipmentCategoryId: procedures.equipmentCategoryId,
+      technicalDomainId: procedures.technicalDomainId,
+      technicalDomainName: technicalDomains.label,
       categoryName: equipmentCategories.name,
       createdAt: procedures.createdAt,
       updatedAt: procedures.updatedAt,
     })
     .from(procedures)
     .leftJoin(equipmentCategories, eq(procedures.equipmentCategoryId, equipmentCategories.id))
+    .leftJoin(technicalDomains, eq(procedures.technicalDomainId, technicalDomains.id))
     .where(and(eq(procedures.id, procedureId), eq(procedures.organizationId, actor.organizationId)))
     .limit(1);
 
@@ -145,11 +150,13 @@ export type ProcedureVersionDetail = {
     procedureTitle: string;
     versionNumber: number;
     status: string;
+    reviewCycle: number;
     summary: string | null;
     applicationDate: string | null;
     publishedAt: Date | null;
     archivedAt: Date | null;
     createdAt: Date;
+    authorId: string | null;
     authorName: string | null;
     validatorName: string | null;
     categoryName: string | null;
@@ -232,6 +239,7 @@ export type ProcedureVersionDetail = {
     id: string;
     level: string;
     reviewCycle: number;
+    reviewerId: string | null;
     reviewerName: string | null;
     decision: string;
     comment: string | null;
@@ -263,11 +271,13 @@ export async function getProcedureVersionDetail(
       procedureTitle: procedures.title,
       versionNumber: procedureVersions.versionNumber,
       status: procedureVersions.status,
+      reviewCycle: procedureVersions.reviewCycle,
       summary: procedureVersions.summary,
       applicationDate: procedureVersions.applicationDate,
       publishedAt: procedureVersions.publishedAt,
       archivedAt: procedureVersions.archivedAt,
       createdAt: procedureVersions.createdAt,
+      authorId: procedureVersions.authorId,
       authorName: users.name,
       validatorName: sql<string | null>`(select u.name from users u where u.id = ${procedureVersions.validatorId})`,
       categoryName: equipmentCategories.name,
@@ -391,6 +401,7 @@ export async function getProcedureVersionDetail(
           id: procedureReviews.id,
           level: procedureReviews.level,
           reviewCycle: procedureReviews.reviewCycle,
+          reviewerId: procedureReviews.reviewerId,
           reviewerName: users.name,
           decision: procedureReviews.decision,
           comment: procedureReviews.comment,
@@ -419,6 +430,31 @@ export async function getProcedureVersionDetail(
     ]);
 
   return { version, steps, phases, risks, safetyMeasures, resources, reviews, documents };
+}
+
+export type TechnicalDomainRow = {
+  id: string;
+  code: string;
+  label: string;
+  position: number;
+};
+
+export async function getTechnicalDomains(actor: Actor): Promise<TechnicalDomainRow[]> {
+  return db
+    .select({
+      id: technicalDomains.id,
+      code: technicalDomains.code,
+      label: technicalDomains.label,
+      position: technicalDomains.position,
+    })
+    .from(technicalDomains)
+    .where(
+      and(
+        eq(technicalDomains.organizationId, actor.organizationId),
+        eq(technicalDomains.isActive, true),
+      ),
+    )
+    .orderBy(technicalDomains.position, technicalDomains.label);
 }
 
 export type EquipmentCategoryRow = {

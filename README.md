@@ -172,6 +172,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Rapport P0 — isolation, stockage, anomalies](docs/P0_ECC_REPORT.md)
 - [Préparation production](docs/PRODUCTION_READINESS.md)
 - [Incrément 1 — modes opératoires](docs/INC1_MODES_OPERATOIRES_REPORT.md)
+- [Incrément 2 — workflow de revue](docs/INC2_MODES_OPERATOIRES_REPORT.md)
 
 ## Avertissements
 
