@@ -3,6 +3,7 @@
 Date : 12 décembre 2026  
 Branche : `feat/modes-operatoires-inc2`  
 Base : `feat/modes-operatoires-inc1` — `e8781c2`  
+Commit de l'incrément : `e4934fd`  
 Statut : **développé et vérifié localement, non déployé, non migré en production**.
 
 ## 1. Objectif
