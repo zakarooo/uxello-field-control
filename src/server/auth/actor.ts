@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   memberships,
@@ -9,10 +9,15 @@ import {
   permissions,
   rolePermissions,
   roles,
+  sites,
   userSiteAssignments,
   users,
 } from "@/db/schema";
 import { hasAnyPermission, hasPermission, type PermissionCode } from "@/lib/permissions";
+import {
+  membershipsForOrganization,
+  selectActiveOrganization,
+} from "@/lib/actor-scope";
 import { auth } from "@/server/auth";
 
 export type AccessGrant = {
@@ -60,9 +65,11 @@ export async function getActor(): Promise<Actor | null> {
       id: memberships.id,
       organizationId: memberships.organizationId,
       businessUnitId: memberships.businessUnitId,
+      createdAt: memberships.createdAt,
     })
     .from(memberships)
-    .where(and(eq(memberships.userId, user.id), eq(memberships.isActive, true)));
+    .where(and(eq(memberships.userId, user.id), eq(memberships.isActive, true)))
+    .orderBy(asc(memberships.createdAt), asc(memberships.id));
 
   if (membershipRows.length === 0) {
     return {
@@ -79,26 +86,35 @@ export async function getActor(): Promise<Actor | null> {
     };
   }
 
-  const membershipIds = membershipRows.map((membership) => membership.id);
+  const organizationId = selectActiveOrganization(membershipRows) ?? "";
+  const activeMembershipRows = membershipsForOrganization(membershipRows, organizationId);
+  const membershipIds = activeMembershipRows.map((membership) => membership.id);
 
-  const accessRows = await db
-    .select({
-      membershipId: membershipRoles.membershipId,
-      roleCode: roles.code,
-      permissionCode: permissions.code,
-    })
-    .from(membershipRoles)
-    .innerJoin(roles, eq(membershipRoles.roleId, roles.id))
-    .leftJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
-    .leftJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-    .where(inArray(membershipRoles.membershipId, membershipIds));
+  const [accessRows, siteRows] = await Promise.all([
+    db
+      .select({
+        membershipId: membershipRoles.membershipId,
+        roleCode: roles.code,
+        permissionCode: permissions.code,
+      })
+      .from(membershipRoles)
+      .innerJoin(roles, eq(membershipRoles.roleId, roles.id))
+      .leftJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
+      .leftJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(inArray(membershipRoles.membershipId, membershipIds)),
+    db
+      .select({ siteId: userSiteAssignments.siteId })
+      .from(userSiteAssignments)
+      .innerJoin(sites, eq(userSiteAssignments.siteId, sites.id))
+      .where(
+        and(
+          eq(userSiteAssignments.userId, user.id),
+          eq(sites.organizationId, organizationId),
+        ),
+      ),
+  ]);
 
-  const siteRows = await db
-    .select({ siteId: userSiteAssignments.siteId })
-    .from(userSiteAssignments)
-    .where(eq(userSiteAssignments.userId, user.id));
-
-  const grants: AccessGrant[] = membershipRows.map((membership) => {
+  const grants: AccessGrant[] = activeMembershipRows.map((membership) => {
     const rows = accessRows.filter((row) => row.membershipId === membership.id);
     return {
       membershipId: membership.id,
@@ -109,7 +125,6 @@ export async function getActor(): Promise<Actor | null> {
     };
   });
 
-  const organizationId = grants[0]?.organizationId ?? "";
   const permissionSet = new Set(grants.flatMap((grant) => [...grant.permissions]));
   const roleCodes = [...new Set(grants.flatMap((grant) => grant.roleCodes))];
 
@@ -119,7 +134,7 @@ export async function getActor(): Promise<Actor | null> {
     email: user.email,
     jobTitle: user.jobTitle,
     organizationId,
-    grants: grants.filter((grant) => grant.organizationId === organizationId),
+    grants,
     permissions: permissionSet,
     roleCodes,
     siteIds: new Set(siteRows.map((row) => row.siteId)),

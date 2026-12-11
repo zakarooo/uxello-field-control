@@ -231,7 +231,14 @@ async function seed() {
       await db.execute(sql`ALTER TABLE report_versions ENABLE TRIGGER report_versions_immutability`);
     }
     await db.delete(reports).where(eq(reports.organizationId, orgId));
-    await db.delete(workOrders).where(eq(workOrders.organizationId, orgId));
+    await db.execute(sql`ALTER TABLE signatures DISABLE TRIGGER signatures_immutability`);
+    await db.execute(sql`ALTER TABLE validations DISABLE TRIGGER validations_transition_guard`);
+    try {
+      await db.delete(workOrders).where(eq(workOrders.organizationId, orgId));
+    } finally {
+      await db.execute(sql`ALTER TABLE signatures ENABLE TRIGGER signatures_immutability`);
+      await db.execute(sql`ALTER TABLE validations ENABLE TRIGGER validations_transition_guard`);
+    }
     await db.delete(anomalies).where(eq(anomalies.organizationId, orgId));
     await db.delete(attachments).where(eq(attachments.organizationId, orgId));
     await db.delete(equipment).where(eq(equipment.organizationId, orgId));

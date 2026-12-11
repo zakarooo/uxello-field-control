@@ -989,6 +989,7 @@ export const anomalies = pgTable(
     resolutionValidatedBy: text("resolution_validated_by").references(() => users.id, {
       onDelete: "set null",
     }),
+    resolutionValidatedAt: timestamp("resolution_validated_at", { withTimezone: true }),
     resolutionEvidence: text("resolution_evidence"),
     ...timestamps,
   },

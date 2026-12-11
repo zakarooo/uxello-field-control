@@ -9,15 +9,15 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 6 fichiers, 34 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 5 fichiers, 33 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 7 fichiers, 39 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 6 fichiers, 36 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 40 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 19 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 34 tests
+## Tests unitaires — 39 tests
 
 ### `tests/unit/permissions.test.ts` — 6 tests
 
@@ -62,7 +62,14 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Commentaires contextualisés sans observation inventée.
 - Normalisation d'une règle invalide.
 
-### `tests/unit/validation-workflow.test.ts` — 5 tests
+### `tests/unit/actor-scope.test.ts` — 4 tests
+
+- Sélection déterministe de l'organisation active.
+- Second critère stable par identifiant.
+- Filtrage des adhésions de l'organisation active.
+- Absence d'adhésion.
+
+### `tests/unit/validation-workflow.test.ts` — 6 tests
 
 - Application du second niveau aux seules interventions critiques.
 - Calcul du prochain niveau et de l'approbation complète.
@@ -70,7 +77,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 33 tests
+## Tests d'intégration — 36 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -97,6 +104,12 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Initialisation de deux niveaux ordonnés pour une intervention critique.
 - Génération d'un PDF archivé, empreinté SHA-256 et immuable (trigger PostgreSQL).
 - Refus de génération avant validation.
+
+### `tests/integration/remediation.test.ts` — 3 tests
+
+- Blocage de clôture pour contrôle non conforme sans anomalie liée.
+- Immuabilité des signatures et transitions de validation définitives.
+- Refus d'une version non archivée sous un rapport archivé.
 
 ### `tests/integration/guards.test.ts` — 12 tests
 
@@ -133,6 +146,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Migration `0006_intelligent_checklists.sql` appliquée sur DEV et rejouée sur TEST.
 - Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
 - Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
+- Migration `0009_dusty_gressill.sql` (horodatage de validation d'anomalie, triggers signatures/validations/rapports) appliquée sur DEV et rejouée sur TEST.
 - PDF généré côté serveur avec `pdf-lib`, en-tête `%PDF-` vérifié et SHA-256 comparé au fichier stocké.
 - Trigger d'immutabilité des versions de rapport archivées vérifié.
 - Aucun fichier de production ni donnée réelle modifiés.

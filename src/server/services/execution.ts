@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   anomalies,
@@ -409,6 +409,7 @@ export type ClosureBlockers = {
   missingMeasurements: number;
   missingPhotos: number;
   missingSignatures: number;
+  nonConformingWithoutAnomaly: number;
   openCriticalAnomalies: number;
 };
 
@@ -429,8 +430,29 @@ export function closureBlockerMessages(blockers: ClosureBlockers): string[] {
     blockers.missingSignatures > 0
       ? `${blockers.missingSignatures} signature(s) requise(s) manquante(s)`
       : null,
+    blockers.nonConformingWithoutAnomaly > 0
+      ? `${blockers.nonConformingWithoutAnomaly} contrôle(s) non conforme(s) sans anomalie liée`
+      : null,
     blockers.openCriticalAnomalies > 0
       ? "Une anomalie critique de cette intervention doit être validée ou clôturée avant la terminaison."
+      : null,
+  ].filter((message): message is string => Boolean(message));
+}
+
+/**
+ * Garde-fous de sécurité à revérifier au moment de la clôture.
+ * Les contrôles de complétude ont déjà été validés lors de l'envoi en validation.
+ */
+export function closureSafetyMessages(blockers: ClosureBlockers): string[] {
+  return [
+    blockers.blockingStopPoints > 0
+      ? `Un point d'arrêt bloquant n'est pas levé.`
+      : null,
+    blockers.nonConformingWithoutAnomaly > 0
+      ? `${blockers.nonConformingWithoutAnomaly} contrôle(s) non conforme(s) sans anomalie liée`
+      : null,
+    blockers.openCriticalAnomalies > 0
+      ? "Une anomalie critique de cette intervention doit être validée ou clôturée avant la clôture."
       : null,
   ].filter((message): message is string => Boolean(message));
 }
@@ -528,6 +550,20 @@ export async function getWorkOrderClosureBlockers(
       ),
     );
 
+  const nonConformingRows = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(checklistResponses)
+    .innerJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .innerJoin(checklists, eq(checklistItems.checklistId, checklists.id))
+    .leftJoin(anomalies, eq(anomalies.checklistResponseId, checklistResponses.id))
+    .where(
+      and(
+        eq(checklists.workOrderId, workOrderId),
+        eq(checklistResponses.result, "non_conforme"),
+        isNull(anomalies.id),
+      ),
+    );
+
   return {
     blockingStopPoints: blocking[0]?.count ?? 0,
     missingResults: coverage.filter(
@@ -553,6 +589,7 @@ export async function getWorkOrderClosureBlockers(
         item.requiresSignature &&
         !signed.has(item.id),
     ).length,
+    nonConformingWithoutAnomaly: nonConformingRows[0]?.count ?? 0,
     openCriticalAnomalies: criticalAnomalies[0]?.count ?? 0,
   };
 }

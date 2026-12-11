@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -33,7 +33,7 @@ import {
 } from "@/lib/validation";
 import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
-import { writeAudit } from "@/server/audit";
+import { writeAudit, writeAuditTx } from "@/server/audit";
 import { storeDocument } from "@/server/storage/local";
 
 function fail(path: string, message: string): never {
@@ -74,6 +74,9 @@ async function loadAnomaly(
       equipmentId: anomalies.equipmentId,
       workOrderId: anomalies.workOrderId,
       resolutionEvidence: anomalies.resolutionEvidence,
+      detectedBy: anomalies.detectedBy,
+      responsibleId: anomalies.responsibleId,
+      resolutionValidatedBy: anomalies.resolutionValidatedBy,
       siteId: equipment.siteId,
     })
     .from(anomalies)
@@ -257,19 +260,53 @@ export async function resolveAnomalyAction(formData: FormData): Promise<void> {
     fail(`/anomalies/${anomalyId}`, "Cette anomalie est déjà clôturée.");
   }
 
-  await db
-    .update(anomalies)
-    .set({
-      status: "resolved",
-      resolvedAt: new Date(),
-      resolutionEvidence: parsed.data.resolutionEvidence,
-      updatedAt: new Date(),
-    })
-    .where(eq(anomalies.id, anomalyId));
-  await audit(actor, "update", "anomaly", anomalyId, {
-    status: "resolved",
-    resolutionEvidence: parsed.data.resolutionEvidence,
-  });
+  const now = new Date();
+  try {
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(anomalies)
+        .set({
+          status: "resolved",
+          resolvedAt: now,
+          resolutionEvidence: parsed.data.resolutionEvidence,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(anomalies.id, anomalyId),
+            inArray(anomalies.status, [
+              "open",
+              "acknowledged",
+              "action_planned",
+              "in_progress",
+            ]),
+          ),
+        )
+        .returning({ id: anomalies.id });
+
+      if (!updated) throw new Error("ANOMALY_NOT_RESOLVABLE");
+
+      await writeAuditTx(tx, {
+        organizationId: actor.organizationId,
+        actorId: actor.userId,
+        action: "update",
+        entityType: "anomaly",
+        entityId: anomalyId,
+        before: { status: anomaly.status },
+        after: {
+          status: "resolved",
+          resolutionEvidence: parsed.data.resolutionEvidence,
+          resolvedAt: now.toISOString(),
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "ANOMALY_NOT_RESOLVABLE") {
+      fail(`/anomalies/${anomalyId}`, "L'anomalie n'est plus dans un état résolvable.");
+    }
+    fail(`/anomalies/${anomalyId}`, "La résolution n'a pas pu être enregistrée.");
+  }
+
   revalidatePath(`/anomalies/${anomalyId}`);
   revalidatePath("/dashboard");
   redirect(`/anomalies/${anomalyId}`);
@@ -287,16 +324,49 @@ export async function validateAnomalyResolutionAction(formData: FormData): Promi
   if (!anomaly.resolutionEvidence) {
     fail(`/anomalies/${anomalyId}`, "Une preuve de résolution est requise.");
   }
+  if (anomaly.detectedBy === actor.userId) {
+    fail(`/anomalies/${anomalyId}`, "Le déclarant ne peut pas valider sa propre anomalie.");
+  }
+  if (anomaly.severity === "critical" && anomaly.responsibleId === actor.userId) {
+    fail(`/anomalies/${anomalyId}`, "Le responsable de l'anomalie ne peut pas la valider.");
+  }
 
-  await db
-    .update(anomalies)
-    .set({
-      status: "validated",
-      resolutionValidatedBy: actor.userId,
-      updatedAt: new Date(),
-    })
-    .where(eq(anomalies.id, anomalyId));
-  await audit(actor, "validate", "anomaly", anomalyId, { status: "validated" });
+  const now = new Date();
+  try {
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(anomalies)
+        .set({
+          status: "validated",
+          resolutionValidatedBy: actor.userId,
+          resolutionValidatedAt: now,
+          updatedAt: now,
+        })
+        .where(and(eq(anomalies.id, anomalyId), eq(anomalies.status, "resolved")))
+        .returning({ id: anomalies.id });
+
+      if (!updated) throw new Error("ANOMALY_NOT_RESOLVED");
+
+      await writeAuditTx(tx, {
+        organizationId: actor.organizationId,
+        actorId: actor.userId,
+        action: "validate",
+        entityType: "anomaly",
+        entityId: anomalyId,
+        after: {
+          status: "validated",
+          resolutionValidatedBy: actor.userId,
+          resolutionValidatedAt: now.toISOString(),
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "ANOMALY_NOT_RESOLVED") {
+      fail(`/anomalies/${anomalyId}`, "L'anomalie n'est plus dans l'état résolu.");
+    }
+    fail(`/anomalies/${anomalyId}`, "La validation n'a pas pu être enregistrée.");
+  }
+
   revalidatePath(`/anomalies/${anomalyId}`);
   revalidatePath("/dashboard");
   redirect(`/anomalies/${anomalyId}`);
@@ -313,12 +383,52 @@ export async function closeAnomalyAction(formData: FormData): Promise<void> {
   if (!["resolved", "validated", "closed"].includes(anomaly.status)) {
     fail(`/anomalies/${anomalyId}`, "L'anomalie doit être résolue avant clôture.");
   }
+  if (anomaly.status === "closed") {
+    fail(`/anomalies/${anomalyId}`, "Cette anomalie est déjà clôturée.");
+  }
+  if (
+    anomaly.severity === "critical" &&
+    anomaly.resolutionValidatedBy === actor.userId
+  ) {
+    fail(
+      `/anomalies/${anomalyId}`,
+      "Le validateur de la résolution ne peut pas clôturer lui-même l'anomalie critique.",
+    );
+  }
 
-  await db
-    .update(anomalies)
-    .set({ status: "closed", updatedAt: new Date() })
-    .where(eq(anomalies.id, anomalyId));
-  await audit(actor, "update", "anomaly", anomalyId, { status: "closed" });
+  const now = new Date();
+  try {
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(anomalies)
+        .set({ status: "closed", updatedAt: now })
+        .where(
+          and(
+            eq(anomalies.id, anomalyId),
+            inArray(anomalies.status, ["resolved", "validated"]),
+          ),
+        )
+        .returning({ id: anomalies.id });
+
+      if (!updated) throw new Error("ANOMALY_NOT_CLOSABLE");
+
+      await writeAuditTx(tx, {
+        organizationId: actor.organizationId,
+        actorId: actor.userId,
+        action: "update",
+        entityType: "anomaly",
+        entityId: anomalyId,
+        before: { status: anomaly.status },
+        after: { status: "closed" },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "ANOMALY_NOT_CLOSABLE") {
+      fail(`/anomalies/${anomalyId}`, "L'anomalie n'est plus dans un état clôturable.");
+    }
+    fail(`/anomalies/${anomalyId}`, "La clôture n'a pas pu être enregistrée.");
+  }
+
   revalidatePath(`/anomalies/${anomalyId}`);
   revalidatePath("/dashboard");
   redirect(`/anomalies/${anomalyId}`);

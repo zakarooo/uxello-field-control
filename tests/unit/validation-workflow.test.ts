@@ -95,6 +95,36 @@ describe("workflow de validation", () => {
     expect(notApplicable.ok).toBe(false);
   });
 
+  it("applique le rôle requis par la règle de validation", () => {
+    const restrictedRules: ValidationRule[] = [
+      {
+        level: "manager",
+        label: "Validation responsable d'affaires",
+        position: 1,
+        criticalOnly: false,
+        isActive: true,
+        roleCode: "business_manager",
+      },
+    ];
+    const refused = canDecideValidationLevel(
+      restrictedRules,
+      [],
+      "manager",
+      false,
+      ["technician"],
+    );
+    expect(refused.ok).toBe(false);
+
+    const allowed = canDecideValidationLevel(
+      restrictedRules,
+      [],
+      "manager",
+      false,
+      ["business_manager"],
+    );
+    expect(allowed.ok).toBe(true);
+  });
+
   it("résume les résultats sans compter les non testés comme conformes", () => {
     const summary = summarizeChecklistResults([
       "conforme",

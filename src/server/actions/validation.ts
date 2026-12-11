@@ -18,12 +18,12 @@ import {
 } from "@/lib/validation-workflow";
 import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getVisibleSiteIds } from "@/server/auth/scope";
-import { requestMeta, writeAudit } from "@/server/audit";
+import { requestMeta, writeAudit, writeAuditTx } from "@/server/audit";
 import {
   getLatestValidationCycle,
   getWorkOrderValidationState,
 } from "@/server/services/validation";
-import { getWorkOrderClosureBlockers } from "@/server/services/execution";
+import { getWorkOrderClosureBlockers, closureSafetyMessages } from "@/server/services/execution";
 
 function fail(path: string, message: string): never {
   const separator = path.includes("?") ? "&" : "?";
@@ -106,6 +106,7 @@ export async function decideValidationAction(formData: FormData): Promise<void> 
     currentRecords,
     validation.level,
     state.isCritical,
+    actor.roleCodes,
   );
   if (!allowed.ok) fail(path, allowed.reason);
 
@@ -123,73 +124,81 @@ export async function decideValidationAction(formData: FormData): Promise<void> 
     signedAt: now.toISOString(),
   });
 
-  await db
-    .insert(signatures)
-    .values({
-      validationId,
-      signerId: actor.userId,
-      signerName: actor.name,
-      signerRole: actor.jobTitle ?? actor.roleCodes[0] ?? "Validateur",
-      signedAt: now,
-      documentType: "work_order",
-      documentId: workOrderId,
-      documentVersion: validation.cycle,
-      decision,
-      comment: comment || null,
-      evidenceHash: hash,
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-    })
-    .onConflictDoNothing();
+  try {
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(validations)
+        .set({
+          decision,
+          comment: comment || null,
+          validatorId: actor.userId,
+          decidedAt: now,
+          updatedAt: now,
+        })
+        .where(and(eq(validations.id, validationId), eq(validations.decision, "pending")))
+        .returning({ id: validations.id });
 
-  await db
-    .update(validations)
-    .set({
-      decision,
-      comment: comment || null,
-      validatorId: actor.userId,
-      decidedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(validations.id, validationId));
+      if (!updated) {
+        throw new Error("VALIDATION_ALREADY_DECIDED");
+      }
 
-  const nextRecords = state.validations.map((row) => ({
-    level: row.level,
-    decision: row.level === validation.level ? decision : row.decision,
-  }));
-  const progress = getValidationProgress(state.rules, nextRecords, state.isCritical);
+      await tx.insert(signatures).values({
+        validationId,
+        signerId: actor.userId,
+        signerName: actor.name,
+        signerRole: actor.jobTitle ?? actor.roleCodes[0] ?? "Validateur",
+        signedAt: now,
+        documentType: "work_order",
+        documentId: workOrderId,
+        documentVersion: validation.cycle,
+        decision,
+        comment: comment || null,
+        evidenceHash: hash,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
 
-  let workOrderStatus: string = validation.status;
-  if (decision === "rejected") {
-    workOrderStatus = "in_progress";
-    await db
-      .update(workOrders)
-      .set({ status: "in_progress", updatedAt: now })
-      .where(eq(workOrders.id, workOrderId));
-  } else if (progress.allApproved) {
-    workOrderStatus = "validated";
-    await db
-      .update(workOrders)
-      .set({ status: "validated", updatedAt: now })
-      .where(eq(workOrders.id, workOrderId));
+      const nextRecords = state.validations.map((row) => ({
+        level: row.level,
+        decision: row.level === validation.level ? decision : row.decision,
+      }));
+      const progress = getValidationProgress(state.rules, nextRecords, state.isCritical);
+
+      if (decision === "rejected") {
+        await tx
+          .update(workOrders)
+          .set({ status: "in_progress", validatedAt: null, updatedAt: now })
+          .where(eq(workOrders.id, workOrderId));
+      } else if (progress.allApproved) {
+        await tx
+          .update(workOrders)
+          .set({ status: "validated", validatedAt: now, updatedAt: now })
+          .where(eq(workOrders.id, workOrderId));
+      }
+
+      await writeAuditTx(tx, {
+        organizationId: actor.organizationId,
+        actorId: actor.userId,
+        action: "validate",
+        entityType: "validation",
+        entityId: validationId,
+        before: { decision: validation.decision, workOrderStatus: validation.status },
+        after: {
+          decision,
+          comment: comment || null,
+          workOrderStatus: decision === "rejected" ? "in_progress" : progress.allApproved ? "validated" : validation.status,
+          validationCycle: validation.cycle,
+          evidenceHash: hash,
+        },
+        ...meta,
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "VALIDATION_ALREADY_DECIDED") {
+      fail(path, "Cette validation a déjà été décidée. Rechargez l'intervention.");
+    }
+    fail(path, "La décision n'a pas pu être enregistrée. Réessayez.");
   }
-
-  await writeAudit({
-    organizationId: actor.organizationId,
-    actorId: actor.userId,
-    action: "validate",
-    entityType: "validation",
-    entityId: validationId,
-    before: { decision: validation.decision, workOrderStatus: validation.status },
-    after: {
-      decision,
-      comment: comment || null,
-      workOrderStatus,
-      validationCycle: validation.cycle,
-      evidenceHash: hash,
-    },
-    ...meta,
-  });
 
   revalidatePath(path);
   revalidatePath("/dashboard");
@@ -234,26 +243,29 @@ export async function closeWorkOrderAction(formData: FormData): Promise<void> {
   }
 
   const blockers = await getWorkOrderClosureBlockers(actor.organizationId, workOrderId);
-  if (blockers.openCriticalAnomalies > 0) {
-    fail(path, "Une anomalie critique doit être validée ou clôturée avant la clôture.");
+  const blockerMessages = closureSafetyMessages(blockers);
+  if (blockerMessages.length > 0) {
+    fail(path, blockerMessages.join(" · "));
   }
 
   const now = new Date();
   const meta = await requestMeta();
-  await db
-    .update(workOrders)
-    .set({ status: "closed", updatedAt: now })
-    .where(eq(workOrders.id, workOrderId));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(workOrders)
+      .set({ status: "closed", closedAt: now, updatedAt: now })
+      .where(eq(workOrders.id, workOrderId));
 
-  await writeAudit({
-    organizationId: actor.organizationId,
-    actorId: actor.userId,
-    action: "update",
-    entityType: "work_order",
-    entityId: workOrderId,
-    before: { status: "validated" },
-    after: { status: "closed" },
-    ...meta,
+    await writeAuditTx(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.userId,
+      action: "update",
+      entityType: "work_order",
+      entityId: workOrderId,
+      before: { status: "validated" },
+      after: { status: "closed", closedAt: now.toISOString() },
+      ...meta,
+    });
   });
 
   revalidatePath(path);

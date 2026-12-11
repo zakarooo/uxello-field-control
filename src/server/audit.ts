@@ -37,40 +37,38 @@ function sha256(value: string): string {
  * deux requêtes concurrentes ne puissent pas produire la même tête de chaîne.
  */
 export async function writeAudit(input: AuditInput): Promise<void> {
+  await db.transaction(async (tx) => {
+    await writeAuditTx(tx, input);
+  });
+}
+
+type AuditTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Variante transactionnelle : permet d'écrire la mutation métier et son audit
+ * dans la même transaction. À utiliser pour les décisions sensibles.
+ */
+export async function writeAuditTx(tx: AuditTx, input: AuditInput): Promise<void> {
   const occurredAt = new Date().toISOString();
   const organizationId = input.organizationId ?? null;
+  const lockKey = organizationId ?? "global";
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
 
-  await db.transaction(async (tx) => {
-    const lockKey = organizationId ?? "global";
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+  const previousRows = await tx
+    .select({ hash: auditLogs.hash })
+    .from(auditLogs)
+    .where(
+      organizationId
+        ? eq(auditLogs.organizationId, organizationId)
+        : isNull(auditLogs.organizationId),
+    )
+    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+    .limit(1);
 
-    const previousRows = await tx
-      .select({ hash: auditLogs.hash })
-      .from(auditLogs)
-      .where(
-        organizationId
-          ? eq(auditLogs.organizationId, organizationId)
-          : isNull(auditLogs.organizationId),
-      )
-      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
-      .limit(1);
-
-    const prevHash = previousRows[0]?.hash ?? "GENESIS";
-    const hash = sha256(
-      stableStringify({
-        prevHash,
-        organizationId,
-        actorId: input.actorId ?? null,
-        action: input.action,
-        entityType: input.entityType,
-        entityId: input.entityId ?? null,
-        before: input.before ?? null,
-        after: input.after ?? null,
-        occurredAt,
-      }),
-    );
-
-    await tx.insert(auditLogs).values({
+  const prevHash = previousRows[0]?.hash ?? "GENESIS";
+  const hash = sha256(
+    stableStringify({
+      prevHash,
       organizationId,
       actorId: input.actorId ?? null,
       action: input.action,
@@ -78,12 +76,23 @@ export async function writeAudit(input: AuditInput): Promise<void> {
       entityId: input.entityId ?? null,
       before: input.before ?? null,
       after: input.after ?? null,
-      ipAddress: input.ipAddress ?? null,
-      userAgent: input.userAgent ?? null,
-      prevHash,
-      hash,
-      createdAt: new Date(occurredAt),
-    });
+      occurredAt,
+    }),
+  );
+
+  await tx.insert(auditLogs).values({
+    organizationId,
+    actorId: input.actorId ?? null,
+    action: input.action,
+    entityType: input.entityType,
+    entityId: input.entityId ?? null,
+    before: input.before ?? null,
+    after: input.after ?? null,
+    ipAddress: input.ipAddress ?? null,
+    userAgent: input.userAgent ?? null,
+    prevHash,
+    hash,
+    createdAt: new Date(occurredAt),
   });
 }
 

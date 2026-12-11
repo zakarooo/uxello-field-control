@@ -4,6 +4,7 @@ export type ValidationRule = {
   position: number;
   criticalOnly: boolean;
   isActive: boolean;
+  roleCode?: string | null;
 };
 
 export type ValidationRecord = {
@@ -55,11 +56,20 @@ export function canDecideValidationLevel(
   records: ValidationRecord[],
   level: string,
   isCritical: boolean,
+  actorRoleCodes: readonly string[] = [],
 ): { ok: true } | { ok: false; reason: string } {
   const applicableRules = getApplicableValidationRules(rules, isCritical);
   const targetIndex = applicableRules.findIndex((rule) => rule.level === level);
   if (targetIndex < 0) {
     return { ok: false, reason: "Ce niveau de validation ne s'applique pas à l'intervention." };
+  }
+
+  const targetRule = applicableRules[targetIndex];
+  if (targetRule.roleCode && !actorRoleCodes.includes(targetRule.roleCode)) {
+    return {
+      ok: false,
+      reason: `Le rôle requis pour « ${targetRule.label} » n'est pas porté par l'acteur.`,
+    };
   }
 
   const decisions = new Map(records.map((record) => [record.level, record.decision]));

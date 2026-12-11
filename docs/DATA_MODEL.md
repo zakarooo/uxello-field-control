@@ -17,6 +17,7 @@ Le schéma complet est défini dans `src/db/schema.ts` et versionné dans `drizz
 - Migration `0006_intelligent_checklists` : règles conditionnelles, commentaires, matrice de gravité, pièces jointes et anti-doublon d'anomalie.
 - Migration `0007_left_goliath` : demandes de fiche manquante.
 - Migration `0008_little_ogun` : règles et cycles de validation, unicité des signatures, unicité des rapports par intervention, immutabilité des versions archivées.
+- Migration `0009_dusty_gressill` : horodatage de validation d'anomalie, immuabilité des signatures et transitions de validation, garde d'insertion des versions de rapport.
 
 ## Organisation et identité
 
@@ -99,7 +100,7 @@ La clôture est refusée côté serveur s'il manque un résultat obligatoire app
 
 | Table | Rôle |
 |---|---|
-| `anomalies` | Anomalie, gravité, priorité, détection, échéance, preuve de résolution, lien vers le contrôle d'origine |
+| `anomalies` | Anomalie, gravité, priorité, détection, échéance, preuve de résolution, validation horodatée, lien vers le contrôle d'origine |
 | `anomaly_severity_rules` | Matrice indicative de gravité / priorité par famille |
 | `anomaly_attachments` | Pièces jointes privées d'une anomalie |
 | `corrective_actions` | Action corrective, responsable, échéance, statut |
@@ -140,6 +141,9 @@ La signature prévue est une **signature électronique simple**, non qualifiée.
 - `signatures` : unique par validation.
 - `reports` : unique par version de rapport et par `(organization_id, work_order_id)`.
 - `report_versions` : unique `(report_id, version_number)`, immuable si archivée.
+- `signatures` : immuables après insertion.
+- `validations` : transition unique `pending` → `approved`/`rejected`, puis immuable.
+- `anomalies.resolution_validated_at` : horodatage de la validation de résolution.
 
 ## Migration et seed
 
