@@ -87,6 +87,8 @@ Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
 - Permissions métier et périmètre intervention vérifiés pour chaque type de document.
 - Rapports PDF filtrés par périmètre intervention.
 - Abstraction de stockage `local`/`s3` avec driver S3-compatible non activé.
+- Fournisseur choisi : **Neon Object Storage**, budget maximal **20 $US/mois**.
+- Script de migration `storage:verify` / `storage:migrate`, dry-run validé sur 1 objet DEMO.
 - Test E2E du cycle de vie complet d'une anomalie critique avec validation QSE humaine.
 - Tests négatifs d'isolation entre organisations, sites et interventions.
 

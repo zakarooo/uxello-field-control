@@ -167,22 +167,42 @@ Tests d'isolation :
 | Intégration Neon/Postgres | Non | Avantage si disponible |
 | Maturité | Élevée | Plus récente |
 | Coût | À confirmer selon région/usage | À confirmer selon offre |
-| Recommandation | **Option par défaut pour ce projet** | À évaluer si l'offre est disponible et validée |
+| Recommandation | Option par défaut historique | **Choix retenu : Neon Object Storage** |
+| Budget | — | **20 $US/mois maximum** |
 
-Aucun fournisseur n'a été activé. Le choix final doit être validé avant création de bucket ou migration.
+**Décision propriétaire :** Neon Object Storage, budget maximal 20 $US/mois, migration autorisée. Aucun bucket n'a encore été créé et aucune clé n'a été fournie.
 
 ## 8. Migration et retour arrière
 
-### Migration future
+### Migration préparée
 
-1. Créer un bucket privé.
-2. Configurer les variables S3 côté Vercel.
-3. Exécuter un inventaire des `attachments` et `report_versions`.
-4. Copier les objets **avec la même clé de stockage**.
-5. Vérifier SHA-256 et taille.
-6. Basculer `STORAGE_DRIVER=s3` en préproduction.
-7. Tester upload, lecture, suppression, PDF et documents.
-8. Conserver les fichiers locaux jusqu'à validation complète.
+Script : `scripts/migrate-storage.ts`
+
+```powershell
+npm run storage:verify    # dry-run, aucune écriture
+npm run storage:migrate   # copie vers S3, conserve les fichiers locaux
+```
+
+Le script :
+
+1. inventorie `attachments` et `report_versions` ;
+2. lit les fichiers locaux ;
+3. vérifie taille et SHA-256 ;
+4. en mode `--apply`, copie avec la **même clé de stockage** ;
+5. vérifie la taille et l'empreinte distantes ;
+6. ne supprime jamais les fichiers locaux.
+
+Résultat dry-run sur DEMO : **1 objet vérifié, 0 échec**.
+
+### Migration réelle future
+
+1. Créer un bucket privé Neon Object Storage.
+2. Renseigner les variables S3 dans l'environnement.
+3. Exécuter `npm run storage:verify`.
+4. Exécuter `npm run storage:migrate`.
+5. Basculer `STORAGE_DRIVER=s3` en préproduction.
+6. Tester upload, lecture, suppression, PDF et documents.
+7. Conserver les fichiers locaux jusqu'à validation complète.
 
 ### Retour arrière
 
@@ -198,15 +218,17 @@ Aucun fournisseur n'a été activé. Le choix final doit être validé avant cr�
 - Isolation documentaire renforcée et testée.
 - Permissions métier et périmètres vérifiés côté serveur.
 - Abstraction de stockage en place, sans dépendance métier au fournisseur.
+- Fournisseur choisi : **Neon Object Storage**, budget maximal **20 $US/mois**.
+- Migration autorisée et script dry-run/apply fourni.
 - Cycle de vie des anomalies couvert par un test E2E avec validation humaine.
 - Seed DEMO fonctionnel après triggers.
 
 ### NO GO
 
 - Déploiement Vercel réel sans bucket configuré et testé.
-- Migration de fichiers sans sauvegarde et vérification SHA-256.
+- Migration de fichiers sans bucket, sans clés et sans sauvegarde vérifiée.
 - Suppression des fichiers locaux.
-- Activation d'un fournisseur payant sans autorisation.
+- Dépassement du budget de 20 $US/mois sans nouvelle autorisation.
 - Élargissement des droits des agents ou automatisation d'une validation critique.
 
-**Décision : GO pour le code P0 et les tests locaux. NO GO pour l'activation du stockage externe et le déploiement tant que la migration n'a pas été validée.**
+**Décision : GO pour le code P0, le choix Neon et la migration préparée. La migration réelle et le déploiement restent conditionnés à la création du bucket, à la fourniture des clés et à la validation du dry-run.**

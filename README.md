@@ -137,6 +137,8 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run db:generate` | Génère une migration Drizzle |
 | `npm run db:migrate` | Applique les migrations |
 | `npm run db:seed` | Réinitialise les données DEMO fictives |
+| `npm run storage:verify` | Vérifie les fichiers locaux avant migration objet |
+| `npm run storage:migrate` | Copie les fichiers vers le stockage S3-compatible |
 
 ## Documentation
 

@@ -1,11 +1,13 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { allowedMimeTypes, MAX_DOCUMENT_BYTES } from "@/lib/validation";
 import {
+  assertStorageKey,
   buildStorageKey,
   extensionByMime,
   hasSignature,
@@ -131,4 +133,57 @@ export async function deleteDocument(storageKey: string): Promise<void> {
   } catch {
     // Suppression idempotente : un objet déjà absent ne bloque pas le flux.
   }
+}
+
+/**
+ * Écrit un objet à une clé existante, pour la migration local → objet.
+ * Contrairement à storeBuffer, la clé n'est pas régénérée.
+ */
+export async function putObjectAtKey({
+  storageKey,
+  buffer,
+  mimeType,
+  expectedSha256,
+}: {
+  storageKey: string;
+  buffer: Buffer;
+  mimeType: string;
+  expectedSha256?: string;
+}): Promise<{ sizeBytes: number; sha256: string }> {
+  assertStorageKey(storageKey);
+  if (buffer.length === 0) throw new Error("Objet vide.");
+  if (buffer.length > MAX_DOCUMENT_BYTES) throw new Error("Objet supérieur à 10 Mo.");
+  if (!hasSignature(buffer, mimeType)) {
+    throw new Error("Le contenu ne correspond pas au type déclaré.");
+  }
+
+  const digest = sha256(buffer);
+  if (expectedSha256 && digest !== expectedSha256) {
+    throw new Error("Empreinte SHA-256 locale incohérente.");
+  }
+
+  await getClient().send(
+    new PutObjectCommand({
+      Bucket: getBucket(),
+      Key: storageKey,
+      Body: buffer,
+      ContentType: mimeType,
+      Metadata: { sha256: digest },
+    }),
+  );
+
+  return { sizeBytes: buffer.length, sha256: digest };
+}
+
+export async function headObjectAtKey(
+  storageKey: string,
+): Promise<{ sizeBytes: number | null; sha256: string | null }> {
+  assertStorageKey(storageKey);
+  const response = await getClient().send(
+    new HeadObjectCommand({ Bucket: getBucket(), Key: storageKey }),
+  );
+  return {
+    sizeBytes: response.ContentLength ?? null,
+    sha256: response.Metadata?.sha256 ?? null,
+  };
 }

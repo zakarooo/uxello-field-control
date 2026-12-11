@@ -750,6 +750,8 @@ async function seed() {
   ]);
 
   const attachmentId = uuid(900);
+  const demoDocumentContent =
+    "Document fictif de démonstration. Aucune donnée client réelle.\n";
   await db.insert(attachments).values({
     id: attachmentId,
     organizationId: ORG_ID,
@@ -758,8 +760,8 @@ async function seed() {
     fileName: "plan-acces-fictif.txt",
     storageKey: "demo/plan-acces-fictif.txt",
     mimeType: "text/plain",
-    sizeBytes: 128,
-    sha256: createHash("sha256").update("plan fictif de démonstration").digest("hex"),
+    sizeBytes: Buffer.byteLength(demoDocumentContent, "utf8"),
+    sha256: createHash("sha256").update(demoDocumentContent).digest("hex"),
   });
   await db.insert(equipmentDocuments).values({
     id: uuid(901),
@@ -773,7 +775,7 @@ async function seed() {
   await mkdir(path.dirname(demoDocumentPath), { recursive: true });
   await writeFile(
     demoDocumentPath,
-    "Document fictif de démonstration. Aucune donnée client réelle.\n",
+    demoDocumentContent,
     "utf8",
   );
 

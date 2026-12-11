@@ -163,6 +163,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
 - Migration `0009_dusty_gressill.sql` (horodatage de validation d'anomalie, triggers signatures/validations/rapports) appliquée sur DEV et rejouée sur TEST.
 - Abstraction de stockage `local`/`s3` compilée ; driver `s3` non testé contre un bucket réel.
+- Script `storage:verify` exécuté en dry-run sur DEMO : 1 objet vérifié, 0 échec.
 - Tests d'isolation documentaire entre organisations, sites et interventions.
 - Cycle de vie complet d'une anomalie critique couvert par un E2E avec validation QSE humaine.
 - PDF généré côté serveur avec `pdf-lib`, en-tête `%PDF-` vérifié et SHA-256 comparé au fichier stocké.
