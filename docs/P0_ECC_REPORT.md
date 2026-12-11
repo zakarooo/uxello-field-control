@@ -120,7 +120,7 @@ Règles appliquées :
 | Commande | Résultat |
 |---|---|
 | `npm run test:unit` | 8 fichiers, **43 tests réussis** |
-| `npm run test:integration` | 7 fichiers, **40 tests réussis** |
+| `npm run test:integration` | 7 fichiers, **42 tests réussis** |
 | `npm run test:e2e` | **20 tests réussis** |
 | `npm run build` | Compilation réussie |
 | `npm run verify` | **Chaîne complète réussie** |

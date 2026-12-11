@@ -2,16 +2,21 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database } from "@/db/client";
 import {
+  anomalies,
+  anomalyAttachments,
   attachments,
   businessUnits,
   checklistItems,
   checklistResponseAttachments,
   checklistResponses,
   checklists,
+  correctiveActionAttachments,
+  correctiveActions,
   customers,
   equipment,
   equipmentCategories,
   equipmentDocuments,
+  measurements,
   organizations,
   procedureVersions,
   procedures,
@@ -297,11 +302,145 @@ describe("isolation objet par objet des documents", () => {
       attachmentId,
     );
     expect(unassigned).toEqual({ ok: false, status: 404 });
+  });
 
-    const noExecutionPermission = await getAuthorizedAttachment(
-      actorFor(org.organizationId, [PERMISSIONS.WORK_ORDER_READ_ALL]),
-      attachmentId,
+  it("isole les pièces jointes d'anomalie, d'action corrective et de mesure", async () => {
+    const org = await createOrganizationFixture("QUAL");
+    const categoryId = randomUUID();
+    const equipmentId = randomUUID();
+    const workOrderId = randomUUID();
+    const anomalyId = randomUUID();
+    const correctiveActionId = randomUUID();
+    const anomalyAttachmentId = await createAttachment(org.organizationId);
+    const correctiveAttachmentId = await createAttachment(org.organizationId);
+    const measurementAttachmentId = await createAttachment(org.organizationId);
+    const assignedUserId = randomUUID();
+    const otherUserId = randomUUID();
+
+    await db.insert(users).values([
+      {
+        id: assignedUserId,
+        name: "Agent qualité affecté",
+        email: `quality-assigned-${assignedUserId}@test.local`,
+      },
+      {
+        id: otherUserId,
+        name: "Agent qualité non affecté",
+        email: `quality-other-${otherUserId}@test.local`,
+      },
+    ]);
+    await db.insert(equipmentCategories).values({
+      id: categoryId,
+      organizationId: org.organizationId,
+      name: "Catégorie qualité",
+      code: `CAT-QUAL-${categoryId.slice(0, 6)}`,
+      family: "Test",
+    });
+    await db.insert(equipment).values({
+      id: equipmentId,
+      organizationId: org.organizationId,
+      siteId: org.siteId,
+      categoryId,
+      internalRef: `EQ-QUAL-${equipmentId.slice(0, 6)}`,
+    });
+    await db.insert(workOrders).values({
+      id: workOrderId,
+      organizationId: org.organizationId,
+      businessUnitId: org.businessUnitId,
+      customerId: org.customerId,
+      siteId: org.siteId,
+      reference: `WO-QUAL-${workOrderId.slice(0, 8)}`,
+      type: "corrective",
+      status: "in_progress",
+      priority: "high",
+      title: "Intervention qualité",
+    });
+    await db.insert(workOrderAssignments).values({
+      workOrderId,
+      userId: assignedUserId,
+      roleOnJob: "technician",
+    });
+    await db.insert(anomalies).values({
+      id: anomalyId,
+      organizationId: org.organizationId,
+      workOrderId,
+      equipmentId,
+      reference: `ANO-QUAL-${anomalyId.slice(0, 6)}`,
+      title: "Anomalie document",
+      severity: "high",
+      priority: "high",
+    });
+    await db.insert(anomalyAttachments).values({
+      anomalyId,
+      attachmentId: anomalyAttachmentId,
+    });
+    await db.insert(correctiveActions).values({
+      id: correctiveActionId,
+      anomalyId,
+      description: "Action document",
+    });
+    await db.insert(correctiveActionAttachments).values({
+      correctiveActionId,
+      attachmentId: correctiveAttachmentId,
+    });
+    await db.insert(measurements).values({
+      organizationId: org.organizationId,
+      workOrderId,
+      equipmentId,
+      unit: "bar",
+      attachmentId: measurementAttachmentId,
+    });
+
+    const assigned = actorFor(
+      org.organizationId,
+      [
+        PERMISSIONS.ANOMALY_READ,
+        PERMISSIONS.WORK_ORDER_EXECUTE,
+        PERMISSIONS.WORK_ORDER_READ_ASSIGNED,
+      ],
+      { userId: assignedUserId },
     );
-    expect(noExecutionPermission).toEqual({ ok: false, status: 404 });
+    expect((await getAuthorizedAttachment(assigned, anomalyAttachmentId)).ok).toBe(true);
+    expect((await getAuthorizedAttachment(assigned, correctiveAttachmentId)).ok).toBe(true);
+    expect((await getAuthorizedAttachment(assigned, measurementAttachmentId)).ok).toBe(true);
+
+    const unassigned = actorFor(
+      org.organizationId,
+      [
+        PERMISSIONS.ANOMALY_READ,
+        PERMISSIONS.WORK_ORDER_EXECUTE,
+        PERMISSIONS.WORK_ORDER_READ_ASSIGNED,
+      ],
+      { userId: otherUserId },
+    );
+    expect(await getAuthorizedAttachment(unassigned, anomalyAttachmentId)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(await getAuthorizedAttachment(unassigned, correctiveAttachmentId)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(await getAuthorizedAttachment(unassigned, measurementAttachmentId)).toEqual({
+      ok: false,
+      status: 404,
+    });
+
+    const noAnomalyPermission = actorFor(
+      org.organizationId,
+      [PERMISSIONS.WORK_ORDER_EXECUTE, PERMISSIONS.WORK_ORDER_READ_ASSIGNED],
+      { userId: assignedUserId },
+    );
+    expect(await getAuthorizedAttachment(noAnomalyPermission, anomalyAttachmentId)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect(await getAuthorizedAttachment(noAnomalyPermission, correctiveAttachmentId)).toEqual({
+      ok: false,
+      status: 404,
+    });
+    expect((await getAuthorizedAttachment(noAnomalyPermission, measurementAttachmentId)).ok).toBe(
+      true,
+    );
   });
 });

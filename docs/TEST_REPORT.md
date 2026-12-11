@@ -10,7 +10,7 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
 | Tests unitaires | `npm run test:unit` | 8 fichiers, 43 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 7 fichiers, 40 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 7 fichiers, 42 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 40 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 20 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
@@ -84,7 +84,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 40 tests
+## Tests d'intégration — 42 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -105,13 +105,14 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Traçabilité d'une demande de fiche pour un équipement sans checklist.
 - Interdiction de deux anomalies liées à la même réponse de contrôle (index unique).
 
-### `tests/integration/validation-report.test.ts` — 5 tests
+### `tests/integration/validation-report.test.ts` — 6 tests
 
 - Initialisation d'un seul niveau pour une intervention non critique.
 - Initialisation de deux niveaux ordonnés pour une intervention critique.
 - Génération d'un PDF archivé, empreinté SHA-256 et immuable (trigger PostgreSQL).
 - Conservation du numéro de rapport et création d'une deuxième version.
 - Refus de génération avant validation.
+- Téléchargement du rapport limité au périmètre d'intervention.
 
 ### `tests/integration/remediation.test.ts` — 3 tests
 
@@ -119,10 +120,11 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Immuabilité des signatures et transitions de validation définitives.
 - Refus d'une version non archivée sous un rapport archivé.
 
-### `tests/integration/document-access.test.ts` — 2 tests
+### `tests/integration/document-access.test.ts` — 3 tests
 
 - Refus d'un document équipement hors organisation, hors site ou sans permission.
 - Refus d'une pièce jointe de contrôle à un utilisateur non affecté.
+- Isolation des pièces jointes d'anomalie, d'action corrective et de mesure.
 
 ### `tests/integration/guards.test.ts` — 12 tests
 

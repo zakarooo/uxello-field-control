@@ -64,9 +64,9 @@ Migration `0009_dusty_gressill.sql` :
 
 | Vérification | Résultat |
 |---|---|
-| `npm run test:unit` | 7 fichiers, 39 tests réussis |
-| `npm run test:integration` | 6 fichiers, 37 tests réussis |
-| `npm run test:e2e` | 19 tests réussis |
+| `npm run test:unit` | 8 fichiers, 43 tests réussis |
+| `npm run test:integration` | 7 fichiers, 42 tests réussis |
+| `npm run test:e2e` | 20 tests réussis |
 | `npm run build` | Compilation réussie, 40 routes |
 | `npm run verify` | Chaîne complète réussie |
 

@@ -20,7 +20,7 @@ import {
   ensureValidationCycle,
   getWorkOrderValidationState,
 } from "@/server/services/validation";
-import { generateWorkOrderReport } from "@/server/services/reports";
+import { generateWorkOrderReport, getReportDownload } from "@/server/services/reports";
 import { deleteDocument, readDocument } from "@/server/storage/local";
 
 let db: Database;
@@ -52,6 +52,30 @@ function makeActor(organizationId: string, userId: string): Actor {
     name: "Acteur validation",
     email: "validation@test.local",
     jobTitle: "Responsable qualité",
+    organizationId,
+    grants: [
+      {
+        membershipId: randomUUID(),
+        organizationId,
+        businessUnitId: null,
+        roleCodes: ["test"],
+        permissions,
+      },
+    ],
+    permissions,
+    roleCodes: ["test"],
+    siteIds: new Set(),
+    isAdmin: false,
+  };
+}
+
+function makeRestrictedReportActor(organizationId: string, userId: string): Actor {
+  const permissions = new Set<string>([PERMISSIONS.REPORT_READ]);
+  return {
+    userId,
+    name: "Lecteur rapport restreint",
+    email: "restricted-report@test.local",
+    jobTitle: null,
     organizationId,
     grants: [
       {
@@ -233,6 +257,25 @@ describe("validation multi-niveaux et rapports", () => {
     expect(immutable).toBe(true);
 
     await deleteDocument(versionRows[0].storageKey);
+  });
+
+  it("limite le téléchargement du rapport au périmètre d'intervention", async () => {
+    const fixture = await createFixture("medium", "validated");
+    const actor = makeActor(fixture.organizationId, fixture.userId);
+    const generated = await generateWorkOrderReport(actor, fixture.workOrderId);
+    expect(generated.ok).toBe(true);
+    if (!generated.ok) return;
+
+    const allowed = await getReportDownload(actor, generated.versionId);
+    expect(allowed).not.toBeNull();
+
+    const restricted = await getReportDownload(
+      makeRestrictedReportActor(fixture.organizationId, randomUUID()),
+      generated.versionId,
+    );
+    expect(restricted).toBeNull();
+
+    if (allowed) await deleteDocument(allowed.storageKey);
   });
 
   it("conserve le numéro de rapport et crée une deuxième version", async () => {
