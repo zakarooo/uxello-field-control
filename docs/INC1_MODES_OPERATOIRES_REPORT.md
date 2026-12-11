@@ -3,6 +3,7 @@
 Date : 11 décembre 2026  
 Branche : `feat/modes-operatoires-inc1`  
 Base de départ : `feat/ecc-pilot` — `7ce53f6`  
+Commit de l'incrément : `e07fa77`  
 Statut : **développé et vérifié localement, non déployé, non migré en production**.
 
 ## 1. Objectif
