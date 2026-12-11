@@ -92,6 +92,8 @@ Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
 - Migration réelle : **4 objets copiés, 0 échec**, originaux conservés.
 - Vérification distante `storage:check` : **4/4** ; aller-retour réel upload/lecture/suppression : **OK**.
 - Suite E2E complète avec `STORAGE_DRIVER=s3` : **22 tests réussis**.
+- Base Neon PostgreSQL 18.7 migrée : **50 tables**, **8 triggers**, seed DEMO chargé.
+- Scripts `db:migrate:neon`, `db:seed:neon`, `test:e2e:neon` ; E2E Neon **22/22**.
 - Validation stricte de l'environnement, refus du stockage local sur Vercel.
 - En-têtes de sécurité HTTP et sonde `GET /api/health`.
 - Runbook de production : `docs/PRODUCTION_READINESS.md`.
@@ -101,5 +103,5 @@ Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
 ## Décision
 
 - **GO** pour conserver les agents en lecture seule.
-- **GO** pour le code P0, les tests locaux, le stockage objet Neon et la migration réelle.
+- **GO** pour le code P0, les tests locaux, le stockage objet Neon, la base PostgreSQL Neon et la migration réelle.
 - **NO GO** pour le déploiement public tant que les variables Vercel, les tests de fumée, la sauvegarde/restauration et les tests de concurrence ne sont pas traités.

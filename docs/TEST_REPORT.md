@@ -13,6 +13,7 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 | Tests d'intégration | `npm run test:integration` | 7 fichiers, 42 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 22 tests réussis sur Chromium | **CONFIRMÉ** |
+| E2E Neon | `npm run test:e2e:neon` | 22 tests réussis contre Neon Postgres 18 + Object Storage | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
@@ -204,6 +205,9 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Vérification distante `storage:check` : **4/4**.
 - Aller-retour réel upload/lecture/head/suppression : **OK**.
 - E2E complet avec `STORAGE_DRIVER=s3` : **22 tests réussis**.
+- PostgreSQL Neon 18.7 : **50 tables**, **8 triggers**, migrations appliquées sans erreur.
+- Seed DEMO chargé sur Neon : 14 interventions, 6 anomalies, comptes fictifs.
+- E2E complet `npm run test:e2e:neon` (Neon Postgres + Neon S3) : **22 tests réussis**.
 - Script `storage:verify` exécuté en dry-run sur DEMO : 4 objets vérifiés, 0 échec (dont artefacts E2E).
 - Validation d'environnement : `s3` exige bucket et identifiants ; stockage local refusé sur Vercel.
 - Sonde `GET /api/health` et en-têtes de sécurité vérifiés en E2E.

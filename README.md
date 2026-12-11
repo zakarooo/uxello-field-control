@@ -137,7 +137,10 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run db:start` / `npm run db:stop` | Démarre / arrête le cluster isolé |
 | `npm run db:generate` | Génère une migration Drizzle |
 | `npm run db:migrate` | Applique les migrations |
+| `npm run db:migrate:neon` | Applique les migrations sur Neon (`.env.production.local`) |
 | `npm run db:seed` | Réinitialise les données DEMO fictives |
+| `npm run db:seed:neon` | Charge les données DEMO sur Neon |
+| `npm run test:e2e:neon` | E2E contre Neon Postgres et Object Storage |
 | `npm run storage:verify` | Vérifie les fichiers locaux avant migration objet |
 | `npm run storage:check` | Vérifie les objets déjà présents dans le bucket |
 | `npm run storage:migrate` | Copie les fichiers vers le stockage S3-compatible |

@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { loadEnvFile } from "node:process";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { createDatabase } from "../src/db/client";
+import { loadScriptEnv } from "./env-file";
 import {
   accounts,
   anomalies,
@@ -48,11 +48,16 @@ import {
   ROLE_DEFINITIONS,
 } from "../src/lib/permissions";
 
-loadEnvFile(".env.local");
+loadScriptEnv();
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
+const connectionString =
+  process.env.MIGRATION_DATABASE_URL ??
+  process.env.DATABASE_URL_UNPOOLED ??
+  process.env.DATABASE_URL;
 if (!connectionString) {
-  throw new Error("MIGRATION_DATABASE_URL est requis pour le seed.");
+  throw new Error(
+    "MIGRATION_DATABASE_URL, DATABASE_URL_UNPOOLED ou DATABASE_URL est requis pour le seed.",
+  );
 }
 if (process.env.APP_ENV === "production") {
   throw new Error("Le seed de démonstration refuse de s'exécuter en production.");

@@ -125,6 +125,7 @@ Règles appliquées :
 | `npm run test:unit` | 11 fichiers, **65 tests réussis** |
 | `npm run test:integration` | 7 fichiers, **42 tests réussis** |
 | `npm run test:e2e` | **22 tests réussis** |
+| `npm run test:e2e:neon` | **22 tests réussis** (Neon Postgres + S3) |
 | `npm run build` | Compilation réussie |
 | `npm run verify` | **Chaîne complète réussie** |
 | `npm run db:seed` | Réussi |
@@ -147,10 +148,22 @@ Tests d'isolation :
 - Aller-retour réel `storeBuffer` → `readDocument` → `HeadObject` → `deleteDocument` : **OK**, empreinte SHA-256 cohérente.
 - Suite E2E complète avec `STORAGE_DRIVER=s3` : **22 tests réussis**.
 
+### Validation réelle Neon PostgreSQL — 11 décembre 2026
+
+- Projet : `uxello-field-control`, branche `production` (`br-ancient-haze-bgljb2wn`), PostgreSQL **18.7**.
+- Base : `neondb`, région `aws-eu-central-1`.
+- Migrations Drizzle : **50 tables**, **8 triggers** d'immuabilité et de transition.
+- Seed DEMO : **14 interventions, 6 anomalies**, comptes fictifs.
+- Scripts dédiés : `npm run db:migrate:neon`, `npm run db:seed:neon`.
+- Suite E2E complète `npm run test:e2e:neon` (Neon Postgres + Neon S3) : **22 tests réussis**.
+- Avertissement `pg` sur `sslmode=require` : non bloquant, à traiter lors du passage à `pg` v9.
+
 ## 6. Risques résiduels
 
 - Les anciens fichiers locaux n'ont pas été supprimés, ce qui constitue une sauvegarde de retour arrière.
 - Les tests d'actions anomalies sont E2E ; ils ne couvrent pas l'échec de transaction ou la concurrence.
+- La base Neon de production contient les données **DEMO fictives** ; elle devra être purgée avant toute donnée réelle.
+- PostgreSQL 18.7 est validé par les tests, alors que le développement local utilise PostgreSQL 15 ; les migrations restent compatibles.
 - Le déclenchement d'une erreur d'audit après mutation reste possible pour certaines actions non critiques.
 - Les URLs signées ne sont pas utilisées : le téléchargement reste proxifié et authentifié par l'application.
 - La sauvegarde et la restauration de la base ne sont pas testées.
@@ -267,6 +280,7 @@ Résultat du dernier dry-run sur DEMO : **4 objets vérifiés, 0 échec** (dont 
 - Validation d'environnement stricte, en-têtes de sécurité, sonde de santé.
 - Fournisseur choisi : **Neon Object Storage**, budget maximal **20 $US/mois**.
 - Bucket privé créé et migration réelle exécutée : **4 objets, 0 échec**.
+- PostgreSQL Neon 18.7 migré, seed DEMO chargé et E2E complet validé.
 - Scripts dry-run/apply/check fournis et vérifiés.
 - Runbook de production : `docs/PRODUCTION_READINESS.md`.
 - Cycle de vie des anomalies couvert par un test E2E avec validation humaine.
@@ -280,4 +294,4 @@ Résultat du dernier dry-run sur DEMO : **4 objets vérifiés, 0 échec** (dont 
 - Dépassement du budget de 20 $US/mois sans nouvelle autorisation.
 - Élargissement des droits des agents ou automatisation d'une validation critique.
 
-**Décision : GO pour le code P0, le choix Neon, la migration réelle et le stockage objet. Le déploiement public reste conditionné aux variables Vercel, aux tests de fumée, à la sauvegarde/restauration et aux tests de concurrence.**
+**Décision : GO pour le code P0, le choix Neon, la migration réelle, le stockage objet et la base PostgreSQL Neon. Le déploiement public reste conditionné aux variables Vercel, aux tests de fumée, à la sauvegarde/restauration et aux tests de concurrence.**

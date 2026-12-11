@@ -1,12 +1,15 @@
-import { loadEnvFile } from "node:process";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { createDatabase } from "../src/db/client";
+import { loadScriptEnv } from "./env-file";
 
-loadEnvFile(".env.local");
+loadScriptEnv();
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
+const connectionString =
+  process.env.MIGRATION_DATABASE_URL ??
+  process.env.DATABASE_URL_UNPOOLED ??
+  process.env.DATABASE_URL;
 if (!connectionString) {
-  throw new Error("MIGRATION_DATABASE_URL est requis.");
+  throw new Error("MIGRATION_DATABASE_URL, DATABASE_URL_UNPOOLED ou DATABASE_URL est requis.");
 }
 
 const { pool, db } = createDatabase(connectionString);

@@ -2,7 +2,7 @@
 
 Date : 11 décembre 2026  
 Branche : `feat/ecc-pilot`  
-Statut : **code et stockage objet validés, déploiement public non exécuté**.
+Statut : **code, stockage objet et base PostgreSQL validés, déploiement public non exécuté**.
 
 > Ce document décrit les conditions à remplir avant une mise en production.
 > Aucun push, merge ou déploiement public n'a été effectué par un agent. La migration réelle vers le bucket Neon a été exécutée avec vérification SHA-256 et conservation des originaux.
@@ -21,6 +21,7 @@ Statut : **code et stockage objet validés, déploiement public non exécuté**.
 | Rollback documenté | Prêt | section 7 |
 | Bucket Neon | **Créé** | `uxello-documents`, privé |
 | Migration réelle des fichiers | **Exécutée** | 4/4, SHA-256 vérifié |
+| Base PostgreSQL Neon | **Migrée et testée** | 50 tables, 8 triggers, E2E 22/22 |
 | Tests de concurrence métier | **Non couverts** | voir section 8 |
 | Sauvegarde / restauration testée | **Non couverte** | voir section 8 |
 
@@ -55,6 +56,40 @@ neon env pull -s object-storage --file .env.local
 Neon injecte les variables `AWS_*`.
 Le nom du bucket reste à fournir via `S3_BUCKET` ou `NEON_BUCKET`.
 
+## 2 bis. Neon PostgreSQL — état réel
+
+- Projet : `uxello-field-control`.
+- Branche : `production` (`br-ancient-haze-bgljb2wn`), base `neondb`.
+- Version : PostgreSQL **18.7**.
+- Migrations Drizzle : **50 tables**, **8 triggers**.
+- Données : **DEMO fictives** (14 interventions, 6 anomalies).
+- Variables : `DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env.production.local` (ignoré par Git).
+
+Commandes de migration et de seed :
+
+```powershell
+npm run db:migrate:neon
+npm run db:seed:neon
+```
+
+Validation complète contre Neon Postgres + Neon Object Storage :
+
+```powershell
+npm run test:e2e:neon
+```
+
+Résultat : **22 tests réussis**.
+
+### Retour arrière base
+
+- Neon conserve l'historique de branche ; une restauration peut être demandée depuis la console Neon.
+- La branche était vide avant la migration ; elle peut être réinitialisée sans perte de données réelles.
+- Les données actuelles sont fictives et ne doivent pas être conservées lors du passage à des données client.
+
+### Avertissement SSL
+
+`pg` 8.23 signale que `sslmode=require` sera traité différemment dans `pg` v9. Le comportement actuel est vérifié. Lors du passage à `pg` v9, utiliser `sslmode=verify-full` ou `uselibpqcompat=true&sslmode=require`.
+
 ## 3. Variables d'environnement de production
 
 | Variable | Obligatoire | Rôle |
@@ -78,29 +113,36 @@ Ne jamais committer de secret. Les clés exposées doivent être révoquées et 
 À exécuter par une personne autorisée, jamais par un agent :
 
 1. ✅ Créer le bucket Neon privé.
-2. ✅ Renseigner les variables dans l'environnement local, sans les coller dans un chat.
-3. ✅ Vérifier les fichiers locaux :
+2. ✅ Appliquer les migrations et le seed DEMO sur la base Neon :
+
+```powershell
+npm run db:migrate:neon
+npm run db:seed:neon
+```
+
+3. ✅ Renseigner les variables dans l'environnement local, sans les coller dans un chat.
+4. ✅ Vérifier les fichiers locaux :
 
 ```powershell
 npm run storage:verify
 ```
 
-4. ✅ Copier sans supprimer les originaux :
+5. ✅ Copier sans supprimer les originaux :
 
 ```powershell
 npm run storage:migrate
 ```
 
-5. ✅ Vérifier le bucket :
+6. ✅ Vérifier le bucket :
 
 ```powershell
 npm run storage:check
 ```
 
-6. ⏳ Renseigner les mêmes variables dans Vercel (`STORAGE_DRIVER=s3`, `S3_BUCKET=uxello-documents`).
-7. ⏳ Déployer une préproduction.
-8. ⏳ Exécuter les tests de fumée de la section 6.
-9. ✅ Conserver les fichiers locaux jusqu'à validation complète.
+7. ⏳ Renseigner les mêmes variables dans Vercel (`STORAGE_DRIVER=s3`, `S3_BUCKET=uxello-documents`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`).
+8. ⏳ Déployer une préproduction.
+9. ⏳ Exécuter les tests de fumée de la section 6.
+10. ✅ Conserver les fichiers locaux jusqu'à validation complète.
 
 ## 5. Migration et garanties
 
@@ -145,8 +187,10 @@ Les fichiers locaux ne sont jamais supprimés par la migration. Aucune opératio
 
 - ✅ Bucket Neon créé et testé.
 - ✅ Migration réelle exécutée et vérifiée.
+- ✅ Base Neon PostgreSQL 18.7 migrée, seed DEMO chargé, E2E 22/22.
 - ⏳ Variables de production à renseigner dans Vercel.
 - ⏳ Tests de fumée post-déploiement à exécuter.
+- ⏳ Purge des données DEMO et du bucket avant données réelles.
 - ❌ Tests de concurrence des actions anomalies non écrits.
 - ❌ Sauvegarde et restauration de la base non testées.
 - ❌ Signature simple, non qualifiée au sens eIDAS.
@@ -156,5 +200,5 @@ Les fichiers locaux ne sont jamais supprimés par la migration. Aucune opératio
 
 ## 9. Décision
 
-**GO** pour le code, le stockage objet Neon, la migration et la préproduction.  
+**GO** pour le code, le stockage objet Neon, la base PostgreSQL Neon, la migration et la préproduction.  
 **NO GO** pour le déploiement public tant que les variables Vercel, les tests de fumée, la sauvegarde/restauration et les tests de concurrence ne sont pas validés.

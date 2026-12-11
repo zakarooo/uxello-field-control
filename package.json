@@ -18,7 +18,9 @@
     "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-stop.ps1",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
+    "db:migrate:neon": "tsx scripts/migrate.ts --env-file .env.production.local",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed:neon": "tsx scripts/seed.ts --env-file .env.production.local",
     "storage:verify": "tsx scripts/migrate-storage.ts",
     "storage:check": "tsx scripts/migrate-storage.ts --check-remote",
     "storage:migrate": "tsx scripts/migrate-storage.ts --apply",
@@ -26,6 +28,7 @@
     "test:unit": "vitest run",
     "test:integration": "tsx scripts/test-db-setup.ts && vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "test:e2e:neon": "node --env-file=.env.production.local node_modules/@playwright/test/cli.js test",
     "check:ecc": "node scripts/check-ecc-pilot.mjs",
     "verify": "npm run check:ecc && npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e"
   },
