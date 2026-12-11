@@ -26,20 +26,29 @@ function requireEnv(name: string): string {
 
 function getClient(): S3Client {
   if (cachedClient) return cachedClient;
+  const endpoint =
+    process.env.S3_ENDPOINT || process.env.AWS_ENDPOINT_URL_S3 || undefined;
   cachedClient = new S3Client({
-    region: process.env.S3_REGION ?? "auto",
-    endpoint: process.env.S3_ENDPOINT || undefined,
-    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+    region:
+      process.env.S3_REGION ||
+      process.env.AWS_REGION ||
+      "us-east-2",
+    endpoint,
+    forcePathStyle:
+      process.env.S3_FORCE_PATH_STYLE === "true" ||
+      (process.env.S3_FORCE_PATH_STYLE !== "false" && Boolean(endpoint)),
     credentials: {
-      accessKeyId: requireEnv("S3_ACCESS_KEY_ID"),
-      secretAccessKey: requireEnv("S3_SECRET_ACCESS_KEY"),
+      accessKeyId:
+        process.env.S3_ACCESS_KEY_ID || requireEnv("AWS_ACCESS_KEY_ID"),
+      secretAccessKey:
+        process.env.S3_SECRET_ACCESS_KEY || requireEnv("AWS_SECRET_ACCESS_KEY"),
     },
   });
   return cachedClient;
 }
 
 function getBucket(): string {
-  return requireEnv("S3_BUCKET");
+  return process.env.S3_BUCKET || requireEnv("NEON_BUCKET");
 }
 
 export async function storeDocument(file: File, organizationId: string): Promise<StoredDocument> {

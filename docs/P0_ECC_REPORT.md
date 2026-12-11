@@ -172,6 +172,34 @@ Tests d'isolation :
 
 **Décision propriétaire :** Neon Object Storage, budget maximal 20 $US/mois, migration autorisée. Aucun bucket n'a encore été créé et aucune clé n'a été fournie.
 
+### Prérequis Neon Object Storage
+
+Neon Object Storage est en beta publique, disponible uniquement sur un **nouveau projet** dans la région **`us-east-2`**. Il n'est pas activable sur un projet existant.
+
+Déclaration prévue dans `neon.ts` :
+
+```typescript
+import { defineConfig } from "@neon/config/v1";
+
+export default defineConfig({
+  preview: {
+    buckets: {
+      "uxello-documents": {},
+    },
+  },
+});
+```
+
+Commandes prévues :
+
+```bash
+neon config plan
+neon deploy
+neon env pull
+```
+
+Neon injecte `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3` et `AWS_REGION`. Le nom du bucket reste à fournir via `S3_BUCKET` (ou `NEON_BUCKET`). `forcePathStyle` est activé automatiquement pour un endpoint personnalisé.
+
 ## 8. Migration et retour arrière
 
 ### Migration préparée
