@@ -14,7 +14,7 @@ Encore non développé :
 ## Limites du lot 5
 
 - La signature est une signature simple tracée (nom, rôle, horodatage, empreinte SHA-256, IP/UA), non qualifiée au sens eIDAS.
-- L'archivage PDF est local (`var/storage`) avec hash et immuabilité applicative ; il ne constitue pas un archivage probant certifié.
+- L'archivage PDF utilise le stockage configuré (local ou objet) avec hash et immuabilité applicative ; il ne constitue pas un archivage probant certifié.
 - Les règles de validation DEMO sont fictives et administrées en base ; aucun seuil réglementaire réel n'est fourni.
 - Les validateurs ne reçoivent pas encore de notification automatique.
 - La réouverture d'une intervention clôturée n'est pas exposée dans l'interface.
@@ -27,7 +27,7 @@ Encore non développé :
 - Les règles conditionnelles couvrent le résultat d'un contrôle précédent et l'état de l'équipement ; les combinaisons booléennes complexes ne sont pas encore configurables.
 - La matrice de gravité est indicative et doit être confirmée par le technicien ; elle ne remplace pas une analyse de risque métier.
 - Les demandes de fiche manquante sont tracées et visibles sur l'intervention, sans notification automatique ni workflow d'affectation.
-- Les pièces jointes sont stockées localement et ne sont pas encore analysées par un antivirus.
+- Les pièces jointes utilisent le stockage configuré et ne sont pas encore analysées par un antivirus.
 - Les seuils de mesure restent dépendants d'une configuration validée ; sans seuil, le résultat est indéterminé.
 - Les rapports PDF, la PWA et le mode hors ligne restent hors périmètre.
 
@@ -78,13 +78,14 @@ Encore non développé :
 
 ## Sécurité
 
-- CSP stricte et en-têtes de sécurité complets non encore configurés.
+- En-têtes de sécurité de base configurés (nosniff, frame, referrer, permissions, HSTS) ; CSP stricte non encore configurée.
 - Pas de MFA ni de SSO.
-- Pas de téléversement de fichiers, donc pas encore de contrôle MIME/magic bytes ni d'antivirus.
+- Pas d'antivirus sur les fichiers téléversés.
 - Signature électronique simple, non qualifiée.
 - Le rôle applicatif peut insérer dans l'audit ; l'intégrité repose sur le chaînage et les privilèges, pas sur un service externe.
-- Le stockage local n'est pas adapté à un déploiement multi-instances.
+- Le stockage local reste adapté au développement local, mais il est refusé sur Vercel (`VERCEL=1`).
 - Pas de sauvegarde automatisée ni de test de restauration.
+- Les tests de concurrence des actions anomalies ne sont pas écrits.
 
 ## Données et métier
 

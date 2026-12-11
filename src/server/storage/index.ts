@@ -7,6 +7,11 @@ export function getStorageDriver(): StorageDriver {
   if (value !== "local" && value !== "s3") {
     throw new Error(`STORAGE_DRIVER invalide : ${value}. Valeurs acceptées : local, s3.`);
   }
+  if (value === "local" && process.env.VERCEL === "1") {
+    throw new Error(
+      "Le stockage local n'est pas persistant sur Vercel : configurez STORAGE_DRIVER=s3.",
+    );
+  }
   return value;
 }
 

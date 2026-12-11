@@ -99,10 +99,12 @@ export async function storeBuffer({
 
   const storageKey = buildStorageKey(organizationId, extension);
   const sha = sha256(buffer);
+  const client = getClient();
+  const bucket = getBucket();
   try {
-    await getClient().send(
+    await client.send(
       new PutObjectCommand({
-        Bucket: getBucket(),
+        Bucket: bucket,
         Key: storageKey,
         Body: buffer,
         ContentType: mimeType,
@@ -123,9 +125,11 @@ export async function storeBuffer({
 }
 
 export async function readDocument(storageKey: string): Promise<Buffer> {
+  const client = getClient();
+  const bucket = getBucket();
   try {
-    const response = await getClient().send(
-      new GetObjectCommand({ Bucket: getBucket(), Key: storageKey }),
+    const response = await client.send(
+      new GetObjectCommand({ Bucket: bucket, Key: storageKey }),
     );
     if (!response.Body) throw new Error("Corps vide");
     return Buffer.from(await response.Body.transformToByteArray());
@@ -135,10 +139,10 @@ export async function readDocument(storageKey: string): Promise<Buffer> {
 }
 
 export async function deleteDocument(storageKey: string): Promise<void> {
+  const client = getClient();
+  const bucket = getBucket();
   try {
-    await getClient().send(
-      new DeleteObjectCommand({ Bucket: getBucket(), Key: storageKey }),
-    );
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: storageKey }));
   } catch {
     // Suppression idempotente : un objet déjà absent ne bloque pas le flux.
   }

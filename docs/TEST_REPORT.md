@@ -1,6 +1,6 @@
 # Rapport de tests — Lots 0 à 5
 
-Date des vérifications : **4 décembre 2026**  
+Date des vérifications : **11 décembre 2026**  
 Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port 55432), Chromium 159.
 
 ## Synthèse
@@ -9,15 +9,15 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 8 fichiers, 43 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 11 fichiers, 65 tests réussis | **CONFIRMÉ** |
 | Tests d'intégration | `npm run test:integration` | 7 fichiers, 42 tests réussis | **CONFIRMÉ** |
-| Build production | `npm run build` | Compilation réussie, 40 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 20 tests réussis sur Chromium | **CONFIRMÉ** |
+| Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 22 tests réussis sur Chromium | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 43 tests
+## Tests unitaires — 65 tests
 
 ### `tests/unit/permissions.test.ts` — 6 tests
 
@@ -69,12 +69,42 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Filtrage des adhésions de l'organisation active.
 - Absence d'adhésion.
 
-### `tests/unit/storage-driver.test.ts` — 4 tests
+### `tests/unit/storage-driver.test.ts` — 6 tests
 
 - Driver local par défaut.
 - Driver S3-compatible accepté.
 - Driver inconnu refusé.
+- Stockage local refusé sur Vercel.
+- Stockage local autorisé hors Vercel.
 - Clé de stockage préfixée par l'organisation, sans traversée.
+
+### `tests/unit/storage-s3.test.ts` — 12 tests
+
+- Écriture avec clé générée, type MIME et empreinte SHA-256.
+- Relecture d'un objet.
+- Suppression idempotente.
+- Refus d'un contenu incohérent avec le type déclaré.
+- Traduction d'un échec réseau en erreur métier.
+- Copie à clé identique pour la migration.
+- Refus d'une empreinte locale incohérente avant écriture.
+- Lecture de la taille et de l'empreinte distantes.
+- Path-style activé pour un endpoint personnalisé, désactivable explicitement.
+- Repli sur les variables `AWS_*` injectées par Neon.
+- Échec explicite si les identifiants manquent.
+
+### `tests/unit/env.test.ts` — 6 tests
+
+- Configuration locale minimale acceptée.
+- Secret d'authentification trop court refusé.
+- Driver `s3` sans bucket ni identifiants refusé.
+- Driver `s3` complet accepté.
+- Variables `AWS_*` et `NEON_BUCKET` acceptées.
+- Driver inconnu refusé.
+
+### `tests/unit/next-config.test.ts` — 2 tests
+
+- En-têtes de sécurité appliqués à toutes les routes.
+- En-tête `X-Powered-By` désactivé.
 
 ### `tests/unit/validation-workflow.test.ts` — 6 tests
 
@@ -141,8 +171,11 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Suppression et cohérence des métadonnées.
 - Dispatch local via l'abstraction de stockage.
 
-## Tests E2E — 20 tests
+## Tests E2E — 22 tests
 
+- 2 tests d'exploitation :
+  - sonde `GET /api/health` : base et stockage disponibles ;
+  - en-têtes de sécurité HTTP sur une page publique.
 - 5 tests d'authentification et de tableau de bord.
 - 2 tests de patrimoine et documents privés.
 - 2 tests d'exécution terrain.
@@ -158,14 +191,18 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - lisibilité mobile 390 px de la restitution.
 - 1 test de cycle de vie des anomalies : création, refus de rôle, résolution, validation QSE et clôture.
 
+Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut) et ne réutilisent plus un serveur de développement.
+
 ## Points vérifiés manuellement
 
 - Migration `0006_intelligent_checklists.sql` appliquée sur DEV et rejouée sur TEST.
 - Migration `0007_left_goliath.sql` (demandes de fiche) appliquée sur DEV et rejouée sur TEST.
 - Migration `0008_little_ogun.sql` (règles de validation, cycles, rapports) appliquée sur DEV et rejouée sur TEST.
 - Migration `0009_dusty_gressill.sql` (horodatage de validation d'anomalie, triggers signatures/validations/rapports) appliquée sur DEV et rejouée sur TEST.
-- Abstraction de stockage `local`/`s3` compilée ; driver `s3` non testé contre un bucket réel.
-- Script `storage:verify` exécuté en dry-run sur DEMO : 1 objet vérifié, 0 échec.
+- Abstraction de stockage `local`/`s3` testée avec un client S3 mocké ; driver `s3` non testé contre un bucket réel.
+- Script `storage:verify` exécuté en dry-run sur DEMO : 4 objets vérifiés, 0 échec (dont artefacts E2E).
+- Validation d'environnement : `s3` exige bucket et identifiants ; stockage local refusé sur Vercel.
+- Sonde `GET /api/health` et en-têtes de sécurité vérifiés en E2E.
 - Tests d'isolation documentaire entre organisations, sites et interventions.
 - Cycle de vie complet d'une anomalie critique couvert par un E2E avec validation QSE humaine.
 - PDF généré côté serveur avec `pdf-lib`, en-tête `%PDF-` vérifié et SHA-256 comparé au fichier stocké.

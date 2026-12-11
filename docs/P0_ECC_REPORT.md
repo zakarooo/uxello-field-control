@@ -110,18 +110,21 @@ Règles appliquées :
 - `src/server/actions/quality.ts`
 - `src/lib/env.ts`
 - `next.config.ts`
+- `src/app/api/health/route.ts` (nouveau)
+- `playwright.config.ts`
 - `scripts/seed.ts`
+- `scripts/migrate-storage.ts` (nouveau)
 - `.env.example`
 - `package.json` / `package-lock.json` (AWS SDK S3)
-- tests : `document-access.test.ts`, `storage-driver.test.ts`, `storage.test.ts`, `zz-anomaly-actions.spec.ts`
+- tests : `document-access.test.ts`, `storage-driver.test.ts`, `storage-s3.test.ts`, `env.test.ts`, `next-config.test.ts`, `storage.test.ts`, `health.spec.ts`, `zz-anomaly-actions.spec.ts`
 
 ## 5. Tests exécutés et résultats
 
 | Commande | Résultat |
 |---|---|
-| `npm run test:unit` | 8 fichiers, **43 tests réussis** |
+| `npm run test:unit` | 11 fichiers, **65 tests réussis** |
 | `npm run test:integration` | 7 fichiers, **42 tests réussis** |
-| `npm run test:e2e` | **20 tests réussis** |
+| `npm run test:e2e` | **22 tests réussis** |
 | `npm run build` | Compilation réussie |
 | `npm run verify` | **Chaîne complète réussie** |
 | `npm run db:seed` | Réussi |
@@ -136,21 +139,24 @@ Tests d'isolation :
 
 ## 6. Risques résiduels
 
-- Le bucket S3/R2 n'a pas été configuré : le driver `s3` est compilé mais **non testé contre un vrai bucket**.
-- Aucun script de migration local → objet n'est fourni dans ce lot.
+- Le bucket Neon n'a pas été configuré : le driver `s3` est testé avec un client mocké, **pas contre un vrai bucket**.
+- La migration réelle local → objet n'a pas été exécutée ; seul le dry-run DEMO est validé.
 - Les anciens fichiers locaux n'ont pas été supprimés.
 - Les tests d'actions anomalies sont E2E ; ils ne couvrent pas l'échec de transaction ou la concurrence.
 - Le déclenchement d'une erreur d'audit après mutation reste possible pour certaines actions non critiques.
 - Les URLs signées ne sont pas utilisées : le téléchargement reste proxifié et authentifié par l'application.
+- La sauvegarde et la restauration de la base ne sont pas testées.
 
 ## 7. Compatibilité Vercel
 
 | Élément | État |
 |---|---|
 | Abstraction de stockage | **Prête** |
-| Driver local | Développement/test |
-| Driver S3-compatible | Compilé, non testé contre un bucket |
-| Stockage local en production | Refusé par conception si `STORAGE_DRIVER=s3` |
+| Driver local | Développement/test ; refusé si `VERCEL=1` |
+| Driver S3-compatible | Testé avec client mocké ; non testé contre un bucket |
+| Validation d'environnement | **Prête** : `s3` exige bucket et identifiants |
+| En-têtes de sécurité | **Prêts** : nosniff, frame, referrer, permissions, HSTS |
+| Sonde de santé | **Prête** : `GET /api/health` |
 | Génération PDF | Compatible objet via `storeBuffer` |
 | Téléchargement | Route serveur authentifiée, pas d'URL publique |
 | Variables | Documentées dans `.env.example` |
@@ -207,7 +213,8 @@ Neon injecte `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`
 Script : `scripts/migrate-storage.ts`
 
 ```powershell
-npm run storage:verify    # dry-run, aucune écriture
+npm run storage:verify    # dry-run local, aucune écriture
+npm run storage:check     # vérifie le bucket déjà rempli, aucune écriture
 npm run storage:migrate   # copie vers S3, conserve les fichiers locaux
 ```
 
@@ -220,7 +227,7 @@ Le script :
 5. vérifie la taille et l'empreinte distantes ;
 6. ne supprime jamais les fichiers locaux.
 
-Résultat dry-run sur DEMO : **1 objet vérifié, 0 échec**.
+Résultat du dernier dry-run sur DEMO : **4 objets vérifiés, 0 échec** (dont artefacts E2E).
 
 ### Migration réelle future
 
@@ -228,14 +235,15 @@ Résultat dry-run sur DEMO : **1 objet vérifié, 0 échec**.
 2. Renseigner les variables S3 dans l'environnement.
 3. Exécuter `npm run storage:verify`.
 4. Exécuter `npm run storage:migrate`.
-5. Basculer `STORAGE_DRIVER=s3` en préproduction.
-6. Tester upload, lecture, suppression, PDF et documents.
-7. Conserver les fichiers locaux jusqu'à validation complète.
+5. Exécuter `npm run storage:check`.
+6. Basculer `STORAGE_DRIVER=s3` en préproduction.
+7. Tester upload, lecture, suppression, PDF et documents.
+8. Conserver les fichiers locaux jusqu'à validation complète.
 
 ### Retour arrière
 
-- Repasser `STORAGE_DRIVER=local`.
-- Les fichiers locaux n'ont pas été supprimés.
+- Auto-hébergement : repasser `STORAGE_DRIVER=local`, les fichiers locaux n'ont pas été supprimés.
+- Vercel : le stockage local est refusé ; redéployer la version précédente en conservant le bucket.
 - Aucune migration de données n'a été appliquée.
 - Aucun bucket n'a été créé.
 
@@ -246,8 +254,10 @@ Résultat dry-run sur DEMO : **1 objet vérifié, 0 échec**.
 - Isolation documentaire renforcée et testée.
 - Permissions métier et périmètres vérifiés côté serveur.
 - Abstraction de stockage en place, sans dépendance métier au fournisseur.
+- Validation d'environnement stricte, en-têtes de sécurité, sonde de santé.
 - Fournisseur choisi : **Neon Object Storage**, budget maximal **20 $US/mois**.
-- Migration autorisée et script dry-run/apply fourni.
+- Migration autorisée et script dry-run/apply/check fourni.
+- Runbook de production : `docs/PRODUCTION_READINESS.md`.
 - Cycle de vie des anomalies couvert par un test E2E avec validation humaine.
 - Seed DEMO fonctionnel après triggers.
 

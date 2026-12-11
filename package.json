@@ -20,6 +20,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "storage:verify": "tsx scripts/migrate-storage.ts",
+    "storage:check": "tsx scripts/migrate-storage.ts --check-remote",
     "storage:migrate": "tsx scripts/migrate-storage.ts --apply",
     "test": "npm run test:unit",
     "test:unit": "vitest run",

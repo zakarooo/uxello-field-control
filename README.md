@@ -132,12 +132,14 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run test:unit` | Tests unitaires Vitest |
 | `npm run test:integration` | Réinitialise la base de test, applique les migrations et exécute les tests d'intégration |
 | `npm run test:e2e` | Tests Playwright sur Chromium |
-| `npm run verify` | Chaîne complète typecheck + lint + tests + build + E2E || `npm run db:bootstrap` | Initialise le cluster PostgreSQL isolé |
+| `npm run verify` | Chaîne complète typecheck + lint + tests + build + E2E |
+| `npm run db:bootstrap` | Initialise le cluster PostgreSQL isolé |
 | `npm run db:start` / `npm run db:stop` | Démarre / arrête le cluster isolé |
 | `npm run db:generate` | Génère une migration Drizzle |
 | `npm run db:migrate` | Applique les migrations |
 | `npm run db:seed` | Réinitialise les données DEMO fictives |
 | `npm run storage:verify` | Vérifie les fichiers locaux avant migration objet |
+| `npm run storage:check` | Vérifie les objets déjà présents dans le bucket |
 | `npm run storage:migrate` | Copie les fichiers vers le stockage S3-compatible |
 
 ## Documentation
@@ -165,6 +167,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Résultats ECC — Phase 4](docs/ECC_EVAL_RESULTS.md)
 - [Pilote ECC — Phase 5](docs/ECC_PILOT_PHASE5.md)
 - [Rapport P0 — isolation, stockage, anomalies](docs/P0_ECC_REPORT.md)
+- [Préparation production](docs/PRODUCTION_READINESS.md)
 
 ## Avertissements
 

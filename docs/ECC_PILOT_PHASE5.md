@@ -64,10 +64,10 @@ Migration `0009_dusty_gressill.sql` :
 
 | Vérification | Résultat |
 |---|---|
-| `npm run test:unit` | 8 fichiers, 43 tests réussis |
+| `npm run test:unit` | 11 fichiers, 65 tests réussis |
 | `npm run test:integration` | 7 fichiers, 42 tests réussis |
-| `npm run test:e2e` | 20 tests réussis |
-| `npm run build` | Compilation réussie, 40 routes |
+| `npm run test:e2e` | 22 tests réussis |
+| `npm run build` | Compilation réussie, 41 routes |
 | `npm run verify` | Chaîne complète réussie |
 
 ## Constats encore ouverts
@@ -89,7 +89,11 @@ Voir le rapport détaillé `docs/P0_ECC_REPORT.md`.
 - Abstraction de stockage `local`/`s3` avec driver S3-compatible non activé.
 - Fournisseur choisi : **Neon Object Storage**, budget maximal **20 $US/mois**.
 - Prérequis : nouveau projet Neon en **`us-east-2`**, bucket déclaré dans `neon.ts`, `neon deploy`, `neon env pull`.
-- Script de migration `storage:verify` / `storage:migrate`, dry-run validé sur 1 objet DEMO.
+- Script de migration `storage:verify` / `storage:migrate`, dry-run validé sur 4 objets DEMO.
+- Vérification distante en lecture seule `storage:check`.
+- Validation stricte de l'environnement, refus du stockage local sur Vercel.
+- En-têtes de sécurité HTTP et sonde `GET /api/health`.
+- Runbook de production : `docs/PRODUCTION_READINESS.md`.
 - Test E2E du cycle de vie complet d'une anomalie critique avec validation QSE humaine.
 - Tests négatifs d'isolation entre organisations, sites et interventions.
 
