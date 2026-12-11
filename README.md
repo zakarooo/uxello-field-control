@@ -138,6 +138,8 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run db:generate` | Génère une migration Drizzle |
 | `npm run db:migrate` | Applique les migrations |
 | `npm run db:migrate:neon` | Applique les migrations sur Neon (`.env.neon.local`) |
+| `npm run db:check` | Vérifie les migrations, tables et triggers du schéma local |
+| `npm run db:check:neon` | Vérifie le schéma Neon en lecture seule |
 | `npm run db:seed` | Réinitialise les données DEMO fictives |
 | `npm run db:seed:neon` | Charge les données DEMO sur Neon |
 | `npm run test:e2e:neon` | E2E contre Neon Postgres et Object Storage |
@@ -173,6 +175,8 @@ Les comptes et données sont **entièrement fictifs**.
 - [Préparation production](docs/PRODUCTION_READINESS.md)
 - [Incrément 1 — modes opératoires](docs/INC1_MODES_OPERATOIRES_REPORT.md)
 - [Incrément 2 — workflow de revue](docs/INC2_MODES_OPERATOIRES_REPORT.md)
+- [Incrément 3 — restitution, notifications, Neon](docs/INC3_MODES_OPERATOIRES_REPORT.md)
+- [Préparation migration Neon](docs/NEON_MIGRATION_INC3.md)
 
 ## Avertissements
 

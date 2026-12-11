@@ -67,10 +67,12 @@ Le nom du bucket reste à fournir via `S3_BUCKET` ou `NEON_BUCKET`.
 - Next.js charge automatiquement `.env.production.local` en mode production : ce nom ne doit pas contenir les secrets Neon locaux. Les scripts utilisent explicitement `.env.neon.local`.
 - Les migrations `0010` à `0014` des modes opératoires ne sont **pas** appliquées à la branche Neon de production.
 
-Commandes de migration et de seed :
+Commandes de migration, de contrôle et de seed :
 
 ```powershell
+npm run db:check:neon
 npm run db:migrate:neon
+npm run db:check:neon
 npm run db:seed:neon
 ```
 
@@ -80,7 +82,9 @@ Validation complète contre Neon Postgres + Neon Object Storage :
 npm run test:e2e:neon
 ```
 
-Résultat : **22 tests réussis**.
+Résultat attendu après incrément 3 : **25 tests réussis**.
+
+Procédure détaillée : `docs/NEON_MIGRATION_INC3.md`.
 
 ### Retour arrière base
 

@@ -11,6 +11,7 @@ export function AppShell({
   organizationName,
   user,
   envLabel,
+  unreadNotifications,
   children,
 }: {
   sections: NavigationSection[];
@@ -18,6 +19,7 @@ export function AppShell({
   organizationName: string;
   user: SidebarUser;
   envLabel: string;
+  unreadNotifications: number;
   children: ReactNode;
 }) {
   return (
@@ -37,7 +39,11 @@ export function AppShell({
           envLabel={envLabel}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <AppTopbar user={user} envLabel={envLabel} />
+          <AppTopbar
+            user={user}
+            envLabel={envLabel}
+            unreadNotifications={unreadNotifications}
+          />
           <main id="main" className="flex-1 pb-24 lg:pb-10">
             <div className="page-container py-6 lg:py-8">{children}</div>
           </main>

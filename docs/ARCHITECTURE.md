@@ -204,6 +204,10 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Publication conditionnée à la complétude : cadrage, cinq phases, étapes rattachées, contrôle, risques, sécurité, ressources et deux revues approuvées.
 - L'éditeur permet de saisir le cadrage, les phases, risques, mesures de sécurité et ressources sur un brouillon ou une version à corriger.
 - Exemple Q-Fuel seedé en brouillon, sans séquence universelle de neutralisation.
+- Le snapshot de rapport et le PDF incluent désormais le cadrage, les phases, les risques, les mesures de sécurité et les points d'arrêt.
+- Les transitions de revue créent des notifications applicatives pour les validateurs, l'auteur et les diffuseurs.
+- La boîte de notifications est accessible depuis la barre supérieure ; chaque utilisateur ne voit que ses notifications.
+- La migration Neon est préparée et vérifiable en lecture seule via `npm run db:check:neon`.
 
 ## Interface
 

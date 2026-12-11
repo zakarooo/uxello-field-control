@@ -1,4 +1,11 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import {
+  PRIORITY_LABELS,
+  PROCEDURE_PHASE_LABELS,
+  RISK_PROBABILITY_LABELS,
+  SAFETY_MEASURE_TYPE_LABELS,
+  labelFor,
+} from "@/lib/labels";
 import type { ReportSnapshot } from "@/server/services/reports";
 
 const PAGE_WIDTH = 595.28;
@@ -241,6 +248,50 @@ export async function buildReportPdf(snapshot: ReportSnapshot): Promise<Uint8Arr
     field("Famille", checklist.categoryName);
     field("Procédure", `${checklist.procedureReference} — v${checklist.versionNumber}`);
     field("Statut checklist", checklist.status);
+
+    const mode = checklist.modeOperatoire;
+    if (mode.objective) field("Objectif du mode opératoire", mode.objective);
+    if (mode.scope) field("Périmètre", mode.scope);
+    if (mode.installationType) field("Type d'installation", mode.installationType);
+    if (mode.prerequisites) field("Prérequis", mode.prerequisites);
+    if (mode.safetyConditions) field("Conditions de mise en sécurité", mode.safetyConditions);
+    if (mode.returnToServiceConditions) {
+      field("Conditions de remise en service", mode.returnToServiceConditions);
+    }
+    if (mode.anomalyManagement) field("Gestion des anomalies", mode.anomalyManagement);
+    if (mode.phases.length > 0) {
+      write("Phases :", { size: 8.5, font: bold, gap: 1 });
+      for (const phase of mode.phases) {
+        write(
+          `${phase.position}. ${labelFor(PROCEDURE_PHASE_LABELS, phase.phase)} — ${phase.title}`,
+          { size: 8, indent: 10, gap: 1 },
+        );
+      }
+    }
+    if (mode.risks.length > 0) {
+      write("Analyse des risques :", { size: 8.5, font: bold, gap: 1 });
+      for (const risk of mode.risks) {
+        write(
+          `${risk.position}. ${risk.hazard} — gravité ${labelFor(PRIORITY_LABELS, risk.severity)} · probabilité ${labelFor(RISK_PROBABILITY_LABELS, risk.probability)}`,
+          { size: 8, indent: 10, gap: 1 },
+        );
+        if (risk.prevention) {
+          write(`Prévention : ${risk.prevention}`, { size: 7.5, indent: 20, gap: 1 });
+        }
+      }
+    }
+    if (mode.safetyMeasures.length > 0) {
+      write("Mise en sécurité :", { size: 8.5, font: bold, gap: 1 });
+      for (const measure of mode.safetyMeasures) {
+        write(
+          `${measure.position}. ${labelFor(SAFETY_MEASURE_TYPE_LABELS, measure.measureType)} — ${measure.description}${
+            measure.requiresAuthorization ? " (autorisation requise)" : ""
+          }`,
+          { size: 8, indent: 10, gap: 1 },
+        );
+      }
+    }
+
     for (const item of checklist.items) {
       ensureSpace(18);
       const color =
@@ -249,7 +300,11 @@ export async function buildReportPdf(snapshot: ReportSnapshot): Promise<Uint8Arr
           : item.result === "conforme"
             ? success
             : navy;
-      write(`${item.position}. ${item.label} — ${RESULT_LABELS[item.result ?? "pending"] ?? item.result}`, {
+      const phaseLabel = item.phaseKey
+        ? ` [${labelFor(PROCEDURE_PHASE_LABELS, item.phaseKey)}]`
+        : "";
+      const holdPoint = item.isHoldPoint ? " [Point d'arrêt]" : "";
+      write(`${item.position}. ${item.label}${phaseLabel}${holdPoint} — ${RESULT_LABELS[item.result ?? "pending"] ?? item.result}`, {
         size: 8.5,
         font: bold,
         color,

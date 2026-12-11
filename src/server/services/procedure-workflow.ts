@@ -20,8 +20,13 @@ import {
   canSuspendProcedure,
   PROCEDURE_PHASE_KEYS,
 } from "@/lib/procedure-workflow";
+import { PERMISSIONS } from "@/lib/permissions";
 import type { Actor } from "@/server/auth/actor";
 import { writeAuditTx } from "@/server/audit";
+import {
+  createNotificationsTx,
+  findUsersWithPermission,
+} from "@/server/services/notifications";
 
 export class ProcedureWorkflowError extends Error {
   constructor(message: string) {
@@ -177,6 +182,10 @@ export async function submitProcedureForTechnicalReview(
   );
 
   const nextCycle = version.status === "to_correct" ? version.reviewCycle + 1 : version.reviewCycle;
+  const technicalReviewers = await findUsersWithPermission(
+    actor.organizationId,
+    PERMISSIONS.PROCEDURE_REVIEW_TECHNICAL,
+  );
 
   await db.transaction(async (tx) => {
     const [updated] = await tx
@@ -204,6 +213,15 @@ export async function submitProcedureForTechnicalReview(
       before: { status: version.status, reviewCycle: version.reviewCycle },
       after: { status: "in_technical_review", reviewCycle: nextCycle },
     });
+
+    await createNotificationsTx(tx, {
+      userIds: technicalReviewers.filter((id) => id !== actor.userId),
+      type: "procedure_review_technical",
+      title: `Revue technique requise — ${version.procedureReference} v${version.versionNumber}`,
+      body: `${actor.name} a soumis le mode opératoire à la revue technique.`,
+      entityType: "procedure_version",
+      entityId: versionId,
+    });
   });
 }
 
@@ -228,6 +246,10 @@ export async function decideTechnicalReview(
   requireComment(decision, comment);
 
   const nextStatus = decision === "approved" ? "in_qse_review" : "to_correct";
+  const qseReviewers = await findUsersWithPermission(
+    actor.organizationId,
+    PERMISSIONS.PROCEDURE_REVIEW_QSE,
+  );
 
   await db.transaction(async (tx) => {
     const [updated] = await tx
@@ -252,6 +274,26 @@ export async function decideTechnicalReview(
       before: { status: version.status },
       after: { status: nextStatus, level: "technical", decision, comment },
     });
+
+    if (decision === "approved") {
+      await createNotificationsTx(tx, {
+        userIds: qseReviewers.filter((id) => id !== actor.userId),
+        type: "procedure_review_qse",
+        title: `Revue QSE requise — ${version.procedureReference} v${version.versionNumber}`,
+        body: `${actor.name} a approuvé la revue technique.`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    } else if (version.authorId) {
+      await createNotificationsTx(tx, {
+        userIds: [version.authorId],
+        type: "procedure_review_rejected",
+        title: `Corrections demandées — ${version.procedureReference} v${version.versionNumber}`,
+        body: `Revue technique refusée : ${comment ?? "motif non précisé"}.`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    }
   });
 }
 
@@ -280,6 +322,10 @@ export async function decideQseReview(
 
   const nextStatus = decision === "approved" ? "validated" : "to_correct";
   const now = new Date();
+  const publishers = await findUsersWithPermission(
+    actor.organizationId,
+    PERMISSIONS.PROCEDURE_PUBLISH,
+  );
 
   await db.transaction(async (tx) => {
     const [updated] = await tx
@@ -306,6 +352,29 @@ export async function decideQseReview(
       before: { status: version.status },
       after: { status: nextStatus, level: "qse", decision, comment },
     });
+
+    if (decision === "approved") {
+      const recipients = [...publishers, version.authorId ?? ""].filter(
+        (id): id is string => Boolean(id) && id !== actor.userId,
+      );
+      await createNotificationsTx(tx, {
+        userIds: recipients,
+        type: "procedure_publish_ready",
+        title: `Mode opératoire validé — ${version.procedureReference} v${version.versionNumber}`,
+        body: `${actor.name} a approuvé la revue QSE. La publication est possible.`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    } else if (version.authorId) {
+      await createNotificationsTx(tx, {
+        userIds: [version.authorId],
+        type: "procedure_review_rejected",
+        title: `Corrections demandées — ${version.procedureReference} v${version.versionNumber}`,
+        body: `Revue QSE refusée : ${comment ?? "motif non précisé"}.`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    }
   });
 }
 
@@ -483,6 +552,18 @@ export async function publishProcedureVersion(
       before: { status: version.status },
       after: { status: "published", reviewCycle: version.reviewCycle },
     });
+
+    const recipients = [version.authorId, technical?.reviewerId, qse?.reviewerId].filter(
+      (id): id is string => Boolean(id) && id !== actor.userId,
+    );
+    await createNotificationsTx(tx, {
+      userIds: recipients,
+      type: "procedure_published",
+      title: `Mode opératoire publié — ${version.procedureReference} v${version.versionNumber}`,
+      body: `${actor.name} a publié le mode opératoire validé.`,
+      entityType: "procedure_version",
+      entityId: versionId,
+    });
   });
 }
 
@@ -528,6 +609,16 @@ export async function suspendProcedureVersion(
       before: { status: version.status },
       after: { status: "suspended", reason: reason.trim() },
     });
+    if (version.authorId) {
+      await createNotificationsTx(tx, {
+        userIds: [version.authorId],
+        type: "procedure_suspended",
+        title: `Mode opératoire suspendu — ${version.procedureReference} v${version.versionNumber}`,
+        body: `Suspension motivée : ${reason.trim()}`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    }
   });
 }
 
@@ -569,6 +660,16 @@ export async function liftProcedureSuspension(
       before: { status: version.status },
       after: { status: "published" },
     });
+    if (version.authorId) {
+      await createNotificationsTx(tx, {
+        userIds: [version.authorId],
+        type: "procedure_resumed",
+        title: `Mode opératoire remis en service — ${version.procedureReference} v${version.versionNumber}`,
+        body: `${actor.name} a levé la suspension.`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    }
   });
 }
 
@@ -610,5 +711,15 @@ export async function archiveProcedureVersion(
       before: { status: version.status },
       after: { status: "archived" },
     });
+    if (version.authorId) {
+      await createNotificationsTx(tx, {
+        userIds: [version.authorId],
+        type: "procedure_archived",
+        title: `Mode opératoire archivé — ${version.procedureReference} v${version.versionNumber}`,
+        body: `${actor.name} a archivé le mode opératoire.`,
+        entityType: "procedure_version",
+        entityId: versionId,
+      });
+    }
   });
 }

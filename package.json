@@ -21,6 +21,8 @@
     "db:migrate:neon": "tsx scripts/migrate.ts --env-file .env.neon.local",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:neon": "tsx scripts/seed.ts --env-file .env.neon.local",
+    "db:check": "tsx scripts/check-schema.ts",
+    "db:check:neon": "tsx scripts/check-schema.ts --env-file .env.neon.local",
     "storage:verify": "tsx scripts/migrate-storage.ts",
     "storage:check": "tsx scripts/migrate-storage.ts --check-remote",
     "storage:migrate": "tsx scripts/migrate-storage.ts --apply",

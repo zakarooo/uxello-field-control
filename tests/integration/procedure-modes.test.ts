@@ -31,6 +31,7 @@ import {
   getChecklistPhaseGateBlockers,
 } from "@/server/services/execution";
 import { generateChecklistsForWorkOrder } from "@/server/services/procedures";
+import { buildWorkOrderReportSnapshot } from "@/server/services/reports";
 
 let db: Database;
 let pool: ReturnType<typeof createDatabase>["pool"];
@@ -427,6 +428,26 @@ describe("modes opératoires — fondations", () => {
       respondedAt: new Date(),
     });
     expect(await getChecklistPhaseGateBlockers(checklist.id, "execution")).toEqual([]);
+  });
+
+  it("inclut le mode opératoire dans le snapshot de rapport", async () => {
+    const fixture = await createFixture();
+    const actor = actorFor(fixture.organizationId, fixture.userId);
+    const generation = await generateChecklistsForWorkOrder(actor, fixture.workOrderId);
+    expect(generation.ok).toBe(true);
+
+    const snapshot = await buildWorkOrderReportSnapshot(actor, fixture.workOrderId);
+    expect(snapshot).not.toBeNull();
+    if (!snapshot) return;
+
+    expect(snapshot.checklists).toHaveLength(1);
+    const checklist = snapshot.checklists[0];
+    expect(checklist.modeOperatoire.phases).toHaveLength(3);
+    expect(checklist.modeOperatoire.risks).toHaveLength(1);
+    expect(checklist.modeOperatoire.safetyMeasures).toHaveLength(1);
+    expect(checklist.modeOperatoire.objective).toContain("Préparer");
+    expect(checklist.items[0].phaseKey).toBe("preparation");
+    expect(checklist.items.some((item) => item.isHoldPoint)).toBe(true);
   });
 
   it("protège le contenu publié et les revues", async () => {

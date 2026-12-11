@@ -11,12 +11,11 @@ Encore non développé :
 - Notifications.
 - Multi-organisations avec sélection de l'organisation active.
 
-## Limites des modes opératoires — incréments 1 et 2
+## Limites des modes opératoires — incréments 1 à 3
 
-- Le rapport PDF n'inclut pas encore le cadrage, les phases, les risques ni les mesures de sécurité.
 - Le parcours complet multi-utilisateurs est couvert par les tests d'intégration, pas par un E2E navigateur multi-sessions.
 - Les versions `validated` héritées sans revues technique/QSE peuvent nécessiter une nouvelle version ou une reprise manuelle.
-- Les notifications aux validateurs ne sont pas encore envoyées.
+- Les notifications sont applicatives ; aucun e-mail ni push n'est envoyé.
 - La branche Neon de production n'a pas été migrée pour ces incréments.
 - L'exemple Q-Fuel est un brouillon fictif à compléter par un expert ; il ne contient aucune séquence universelle de neutralisation.
 - Les signatures de revue sont des signatures simples tracées, non qualifiées.

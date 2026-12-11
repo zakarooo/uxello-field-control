@@ -1,4 +1,5 @@
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { Bell, LogOut } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Avatar } from "@/components/ui";
 import { formatDate } from "@/lib/labels";
@@ -7,9 +8,11 @@ import { logoutAction } from "@/server/actions/auth";
 export function AppTopbar({
   user,
   envLabel,
+  unreadNotifications,
 }: {
   user: { name: string; email: string; roles: string };
   envLabel: string;
+  unreadNotifications: number;
 }) {
   return (
     <header className="sticky top-8 z-30 border-b border-line bg-surface/90 backdrop-blur">
@@ -40,6 +43,20 @@ export function AppTopbar({
               </p>
             </div>
           </div>
+
+          <Link
+            href="/notifications"
+            className="relative inline-flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700"
+            aria-label={`Notifications${unreadNotifications > 0 ? ` (${unreadNotifications} non lues)` : ""}`}
+            title="Notifications"
+          >
+            <Bell className="size-4" aria-hidden="true" />
+            {unreadNotifications > 0 ? (
+              <span className="absolute -right-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[9px] font-bold text-white">
+                {unreadNotifications > 9 ? "9+" : unreadNotifications}
+              </span>
+            ) : null}
+          </Link>
 
           <form action={logoutAction}>
             <button

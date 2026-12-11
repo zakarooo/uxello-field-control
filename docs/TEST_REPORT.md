@@ -10,9 +10,9 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
 | Tests unitaires | `npm run test:unit` | 13 fichiers, 75 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 9 fichiers, 53 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 10 fichiers, 55 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 24 tests réussis sur Chromium | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 25 tests réussis sur Chromium | **CONFIRMÉ** |
 | E2E Neon | `npm run test:e2e:neon` | 22 tests avant incrément 1 — à rejouer après migration Neon | **NON REJOUÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
@@ -131,7 +131,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 53 tests
+## Tests d'intégration — 55 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -139,12 +139,13 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus de modification des étapes d'une version publiée.
 - Signalement d'une génération sans procédure publiée applicable (aucune checklist créée, équipement listé comme manquant).
 
-### `tests/integration/procedure-modes.test.ts` — 5 tests
+### `tests/integration/procedure-modes.test.ts` — 6 tests
 
 - Snapshot de checklist avec phases, type d'étape et point d'arrêt.
 - Génération automatique d'un point d'arrêt bloquant sans doublon.
 - Blocage serveur de l'exécution tant que préparation et sécurité ne sont pas renseignées.
 - Non-blocage d'une phase de sécurité ignorée ou non obligatoire.
+- Snapshot de rapport enrichi avec le cadrage, les phases, les risques et la sécurité.
 - Immuabilité des nouvelles tables et des revues sur version publiée.
 - Version brouillon toujours modifiable.
 
@@ -156,6 +157,11 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Corrections demandées et incrément du cycle de revue.
 - Blocage de publication d'un mode opératoire incomplet.
 - Immuabilité du contenu pendant la suspension.
+
+### `tests/integration/notifications.test.ts` — 1 test
+
+- Notifie les validateurs technique et QSE lors des transitions.
+- Vérifie le compteur non lu, la lecture unitaire et la lecture globale.
 
 ### `tests/integration/intelligent-checklists.test.ts` — 10 tests
 
@@ -206,7 +212,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Suppression et cohérence des métadonnées.
 - Dispatch local via l'abstraction de stockage.
 
-## Tests E2E — 24 tests
+## Tests E2E — 25 tests
 
 - 2 tests d'exploitation :
   - sonde `GET /api/health` : base et stockage disponibles ;
@@ -219,6 +225,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - clôture refusée sans photo et signature obligatoires ;
   - demande de fiche manquante tracée sans sélection arbitraire de procédure.
 - 2 tests de référentiel et génération de checklist.
+- 1 test de notifications : accès à la boîte de réception depuis la barre supérieure.
 - 2 tests de modes opératoires :
   - brouillon Q-Fuel avec cadrage, phases, risques et mise en sécurité ;
   - technicien en lecture seule, sans action de modification.
@@ -242,8 +249,12 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0012_lying_switch.sql` (statuts de revue et cycle de revue) appliquée sur DEV et rejouée sur TEST.
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
-- Incrément 2 des modes opératoires : **75 tests unitaires, 53 tests d'intégration, 24 tests E2E, build 41 routes**.
-- La branche Neon de production n'a **pas** été migrée pendant les incréments 1 et 2.
+- Incrément 3 des modes opératoires : **75 tests unitaires, 55 tests d'intégration, 25 tests E2E, build 41 routes**.
+- `npm run db:check` sur DEV : **15 migrations, tables et triggers modes opératoires OK**.
+- Le snapshot de rapport inclut le cadrage, les phases, les risques et les mesures de sécurité.
+- Les notifications de revue technique, QSE, publication, suspension et archivage sont créées et consultables.
+- La branche Neon de production n'a **pas** été migrée pendant les incréments 1 à 3.
+- Procédure de migration préparée dans `docs/NEON_MIGRATION_INC3.md`.
 - Abstraction de stockage `local`/`s3` testée avec un client S3 mocké, puis contre le bucket Neon réel.
 - Bucket Neon `uxello-documents` créé et privé ; migration réelle **4/4** avec vérification SHA-256.
 - Vérification distante `storage:check` : **4/4**.

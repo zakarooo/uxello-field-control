@@ -140,6 +140,8 @@ Un point d'arrêt `released` exige `released_by`, `released_at` et `proof`.
 
 Un rejet de validation renvoie l'intervention en `in_progress`. Une nouvelle soumission crée un nouveau cycle ; les décisions et signatures des cycles précédents restent tracées.
 
+Le snapshot de rapport inclut désormais le mode opératoire appliqué : cadrage, phases, risques, mesures de sécurité et points d'arrêt. Les notifications applicatives couvrent les demandes de revue technique/QSE, les corrections, la publication, la suspension, la reprise et l'archivage.
+
 Une version de rapport archivée est immuable : le trigger PostgreSQL refuse toute modification ou suppression.
 
 La signature prévue est une **signature électronique simple**, non qualifiée. Elle ne doit pas être présentée comme une signature légale qualifiée.

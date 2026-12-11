@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { roleLabel } from "@/lib/labels";
 import { getMobileNavigation, getNavigationFor } from "@/lib/navigation";
 import { requireActor } from "@/server/auth/actor";
+import { getUnreadNotificationCount } from "@/server/services/notifications";
 
 const envLabels: Record<string, string> = {
   dev: "Développement",
@@ -29,6 +30,7 @@ export default async function ApplicationLayout({ children }: { children: ReactN
   const mobileItems = getMobileNavigation(actor.permissions);
   const roles = [...new Set(actor.roleCodes.map((code) => roleLabel(code)))].join(" · ");
   const envLabel = envLabels[env.APP_ENV] ?? "Développement";
+  const unreadNotifications = await getUnreadNotificationCount(actor);
 
   return (
     <AppShell
@@ -42,6 +44,7 @@ export default async function ApplicationLayout({ children }: { children: ReactN
         roles: roles || "Aucun rôle actif",
       }}
       envLabel={envLabel}
+      unreadNotifications={unreadNotifications}
     >
       {children}
     </AppShell>
