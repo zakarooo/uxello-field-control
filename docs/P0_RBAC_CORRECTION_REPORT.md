@@ -2,6 +2,7 @@
 
 Date : 12 décembre 2026  
 Branche : `feat/modes-operatoires-inc4`  
+Commit du correctif : `f7cb63d`  
 Référence : audit global, constat **P0-1**.
 
 ## 1. Défaut corrigé
