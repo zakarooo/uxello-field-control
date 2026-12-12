@@ -13,8 +13,9 @@ import {
   ProgressBar,
 } from "@/components/ui";
 import { parseDashboardFilters } from "@/lib/filters";
+import { PERMISSIONS } from "@/lib/permissions";
 import { formatPercent } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { requireActor, requirePermission } from "@/server/auth/actor";
 import { getDashboardData } from "@/server/services/dashboard";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default async function StatsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.STATS_READ);
   const filters = parseDashboardFilters(await searchParams);
   const data = await getDashboardData(actor, filters);
 

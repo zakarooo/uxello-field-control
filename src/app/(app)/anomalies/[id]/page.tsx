@@ -30,7 +30,7 @@ import {
   validateAnomalyResolutionAction,
   verifyCorrectiveActionAction,
 } from "@/server/actions/quality";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getAnomalyDetail } from "@/server/services/quality";
 import { getOrganizationUsers } from "@/server/services/catalog";
 
@@ -53,6 +53,7 @@ export default async function AnomalyDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.ANOMALY_READ);
   const { id } = await params;
   const detail = await getAnomalyDetail(actor, id);
   if (!detail) notFound();

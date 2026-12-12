@@ -41,7 +41,8 @@ import {
   updateProcedureVersionAction,
   uploadProcedureDocumentAction,
 } from "@/server/actions/procedures";
-import { requireActor } from "@/server/auth/actor";
+import { requireActor, requirePermission } from "@/server/auth/actor";
+import { PERMISSIONS } from "@/lib/permissions";
 import { getProcedureVersionDetail } from "@/server/services/procedures";import {
   canAuthorProcedure,
   canPublishProcedure,
@@ -69,6 +70,7 @@ export default async function ProcedureVersionPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.PROCEDURE_READ);
   const { id, versionId } = await params;
   const detail = await getProcedureVersionDetail(actor, id, versionId);
   if (!detail) notFound();

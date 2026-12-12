@@ -22,7 +22,7 @@ import {
   formatDateTime,
 } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getAnomalyList, getSiteOptions } from "@/server/services/portfolio";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +38,7 @@ export default async function AnomaliesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.ANOMALY_READ);
   const filters = parseListFilters(await searchParams);
   const [anomalies, sites] = await Promise.all([
     getAnomalyList(actor, filters),

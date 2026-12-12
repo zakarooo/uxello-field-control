@@ -48,7 +48,7 @@ import {
   uploadChecklistPhotoAction,
   uploadMeasurementAttachmentAction,
 } from "@/server/actions/execution";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requireAnyPermission } from "@/server/auth/actor";
 import { getExecutionWorkspace } from "@/server/services/execution";
 import { getAnomalySuggestion } from "@/server/services/quality";
 
@@ -78,6 +78,7 @@ export default async function WorkOrderExecutionPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requireAnyPermission(actor, [PERMISSIONS.WORK_ORDER_EXECUTE, PERMISSIONS.WORK_ORDER_MANAGE]);
   const { id } = await params;
   const workspace = await getExecutionWorkspace(actor, id);
   if (!workspace) notFound();

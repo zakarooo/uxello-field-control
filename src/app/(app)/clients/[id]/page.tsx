@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { FormError } from "@/components/form-fields";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requireAnyPermission } from "@/server/auth/actor";
 import { createContactAction } from "@/server/actions/catalog";
 import { getCustomerDetail } from "@/server/services/catalog";
 
@@ -32,6 +32,7 @@ export default async function CustomerDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requireAnyPermission(actor, [PERMISSIONS.CUSTOMER_READ, PERMISSIONS.SITE_READ]);
   const { id } = await params;
   const detail = await getCustomerDetail(actor, id);
   if (!detail) notFound();

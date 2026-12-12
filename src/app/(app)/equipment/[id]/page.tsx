@@ -31,7 +31,7 @@ import { env } from "@/lib/env";
 import { formatDate, formatDateTime, formatFileSize } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { uploadEquipmentDocumentAction } from "@/server/actions/catalog";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { getEquipmentDetail } from "@/server/services/catalog";
 
 export const metadata: Metadata = { title: "Fiche équipement" };
@@ -54,6 +54,7 @@ export default async function EquipmentDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.EQUIPMENT_READ);
   const { id } = await params;
   const detail = await getEquipmentDetail(actor, id);
   if (!detail) notFound();

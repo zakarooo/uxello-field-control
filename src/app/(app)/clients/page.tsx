@@ -15,7 +15,7 @@ import {
 import { parseListFilters } from "@/lib/filters";
 import { formatDate } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requireAnyPermission } from "@/server/auth/actor";
 import { getClientsOverview } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -30,6 +30,7 @@ export default async function ClientsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requireAnyPermission(actor, [PERMISSIONS.CUSTOMER_READ, PERMISSIONS.SITE_READ]);
   const filters = parseListFilters(await searchParams);
   const sites = await getClientsOverview(actor, filters);
   const customerCount = new Set(sites.map((site) => site.customerId)).size;

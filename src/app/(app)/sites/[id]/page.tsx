@@ -17,7 +17,7 @@ import {
 } from "@/components/ui";
 import { FormError } from "@/components/form-fields";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { createBuildingAction, createContactAction, createZoneAction } from "@/server/actions/catalog";
 import { getSiteDetail } from "@/server/services/catalog";
 
@@ -33,6 +33,7 @@ export default async function SiteDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.SITE_READ);
   const { id } = await params;
   const detail = await getSiteDetail(actor, id);
   if (!detail) notFound();

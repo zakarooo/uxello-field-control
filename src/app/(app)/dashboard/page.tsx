@@ -27,6 +27,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { parseDashboardFilters } from "@/lib/filters";
+import { PERMISSIONS } from "@/lib/permissions";
 import {
   WORK_ORDER_TYPE_LABELS,
   formatDate,
@@ -34,7 +35,7 @@ import {
   formatShortDate,
   labelFor,
 } from "@/lib/labels";
-import { requireActor } from "@/server/auth/actor";
+import { requireActor, requirePermission } from "@/server/auth/actor";
 import { getDashboardData } from "@/server/services/dashboard";
 
 export const metadata: Metadata = {
@@ -49,6 +50,7 @@ export default async function DashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.DASHBOARD_READ);
   const filters = parseDashboardFilters(await searchParams);
   const data = await getDashboardData(actor, filters);
   const { kpis } = data;

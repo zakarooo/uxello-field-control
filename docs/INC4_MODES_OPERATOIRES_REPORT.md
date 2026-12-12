@@ -61,9 +61,9 @@ Chaque groupe affiche son avancement. Les points d'arrêt restent signalés par 
 | `npm run test:unit` | **13 fichiers, 76 tests** |
 | `npm run test:integration` | **10 fichiers, 56 tests** |
 | `npm run build` | Compilation réussie, 41 routes |
-| `npm run test:e2e` | **26 tests** |
+| `npm run test:e2e` | **30 tests** (dont 4 tests RBAC ajoutés après l'audit) |
 | `npm run verify` | **EXIT=0** |
-| E2E Neon preproduction | **26 tests réussis** après seed de la branche |
+| E2E Neon preproduction | **30 tests réussis** après seed de la branche |
 
 Tests ajoutés :
 

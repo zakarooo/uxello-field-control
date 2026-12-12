@@ -22,7 +22,7 @@ import {
   labelFor,
 } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import { canAuthorProcedure } from "@/lib/procedure-workflow";
 import { getProceduresList } from "@/server/services/portfolio";
 
@@ -38,6 +38,7 @@ export default async function ProceduresPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.PROCEDURE_READ);
   const filters = parseListFilters(await searchParams);
   const procedures = await getProceduresList(actor, filters);
 

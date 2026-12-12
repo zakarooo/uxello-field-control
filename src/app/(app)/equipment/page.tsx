@@ -16,7 +16,7 @@ import {
 import { parseListFilters } from "@/lib/filters";
 import { formatDate } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requirePermission } from "@/server/auth/actor";
 import {
   getEquipmentCategoryOptions,
   getEquipmentList,
@@ -43,6 +43,7 @@ export default async function EquipmentPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.EQUIPMENT_READ);
   const filters = parseListFilters(await searchParams);
   const [items, sites, categories] = await Promise.all([
     getEquipmentList(actor, filters),

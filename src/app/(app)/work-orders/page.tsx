@@ -21,7 +21,7 @@ import {
   labelFor,
 } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requireAnyPermission } from "@/server/auth/actor";
 import { getSiteOptions, getWorkOrdersList } from "@/server/services/portfolio";
 
 export const metadata: Metadata = {
@@ -36,6 +36,14 @@ export default async function WorkOrdersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requireAnyPermission(actor, [
+    PERMISSIONS.WORK_ORDER_READ_ALL,
+    PERMISSIONS.WORK_ORDER_READ_BU,
+    PERMISSIONS.WORK_ORDER_READ_SITE,
+    PERMISSIONS.WORK_ORDER_READ_ASSIGNED,
+    PERMISSIONS.WORK_ORDER_EXECUTE,
+    PERMISSIONS.WORK_ORDER_MANAGE,
+  ]);
   const filters = parseListFilters(await searchParams);
   const [orders, sites] = await Promise.all([
     getWorkOrdersList(actor, filters),

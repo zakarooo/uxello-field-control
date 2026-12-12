@@ -57,7 +57,7 @@ import {
   requestAuthorizationAction,
   restoreAuthorizationAction,
 } from "@/server/actions/quality";
-import { can, requireActor } from "@/server/auth/actor";
+import { can, requireActor, requireAnyPermission } from "@/server/auth/actor";
 import { getEquipmentOptionsForSite, getOrganizationUsers } from "@/server/services/catalog";
 import { getWorkOrderDetail } from "@/server/services/portfolio";
 import { getWorkOrderChecklistCoverage } from "@/server/services/procedures";
@@ -82,6 +82,14 @@ export default async function WorkOrderDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requireAnyPermission(actor, [
+    PERMISSIONS.WORK_ORDER_READ_ALL,
+    PERMISSIONS.WORK_ORDER_READ_BU,
+    PERMISSIONS.WORK_ORDER_READ_SITE,
+    PERMISSIONS.WORK_ORDER_READ_ASSIGNED,
+    PERMISSIONS.WORK_ORDER_EXECUTE,
+    PERMISSIONS.WORK_ORDER_MANAGE,
+  ]);
   const { id } = await params;
   const detail = await getWorkOrderDetail(actor, id);
 

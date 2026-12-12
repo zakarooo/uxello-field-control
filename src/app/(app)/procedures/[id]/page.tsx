@@ -18,8 +18,9 @@ import {
 import { FormError } from "@/components/form-fields";
 import { WORK_ORDER_TYPE_LABELS, formatDate, labelFor } from "@/lib/labels";
 import { createProcedureVersionAction } from "@/server/actions/procedures";
-import { requireActor } from "@/server/auth/actor";
+import { requireActor, requirePermission } from "@/server/auth/actor";
 import { canAuthorProcedure } from "@/lib/procedure-workflow";
+import { PERMISSIONS } from "@/lib/permissions";
 import { getProcedureDetail } from "@/server/services/procedures";
 
 export const metadata: Metadata = { title: "Fiche procédure" };
@@ -34,6 +35,7 @@ export default async function ProcedureDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireActor();
+  requirePermission(actor, PERMISSIONS.PROCEDURE_READ);
   const { id } = await params;
   const detail = await getProcedureDetail(actor, id);
   if (!detail) notFound();
