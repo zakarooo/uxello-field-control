@@ -27,7 +27,13 @@ import { StepRulesFields } from "@/components/step-rules-fields";
 import { ProcedureModeSections } from "@/components/procedure-modes-sections";
 import { ProcedureModeEditor } from "@/components/procedure-mode-editor";
 import { ProcedureWorkflowActions } from "@/components/procedure-workflow-actions";
-import { formatDate, formatDateTime } from "@/lib/labels";
+import {
+  PROCEDURE_PHASE_LABELS,
+  PROCEDURE_STEP_KIND_LABELS,
+  formatDate,
+  formatDateTime,
+  labelFor,
+} from "@/lib/labels";
 import {
   addProcedureStepAction,
   deleteProcedureStepAction,
@@ -213,6 +219,22 @@ export default async function ProcedureVersionPage({
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-1">
                           <Badge tone="info">{controlTypes.find((type) => type.value === step.controlType)?.label ?? step.controlType}</Badge>
+                          {step.phaseId ? (
+                            <Badge tone="info">
+                              {labelFor(
+                                PROCEDURE_PHASE_LABELS,
+                                detail.phases.find((phase) => phase.id === step.phaseId)?.phase ?? "",
+                              )}
+                            </Badge>
+                          ) : (
+                            <Badge tone="warning">Phase non spécifiée</Badge>
+                          )}
+                          {step.stepKind !== "control" ? (
+                            <Badge tone="neutral">
+                              {labelFor(PROCEDURE_STEP_KIND_LABELS, step.stepKind)}
+                            </Badge>
+                          ) : null}
+                          {step.isHoldPoint ? <Badge tone="warning">Point d&apos;arrêt</Badge> : null}
                           {step.isMandatory ? <Badge tone="warning">Obligatoire</Badge> : null}
                           {step.requiresMeasurement ? <Badge tone="purple">Mesure {step.measurementUnit ?? ""}</Badge> : null}
                           {step.requiresPhoto ? <Badge tone="neutral">Photo</Badge> : null}
@@ -230,6 +252,24 @@ export default async function ProcedureVersionPage({
                             <input name="title" required defaultValue={step.title} className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" placeholder="Titre *" />
                             <input name="description" defaultValue={step.description ?? ""} className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" placeholder="Description" />
                             <input name="criteria" defaultValue={step.criteria ?? ""} className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" placeholder="Critère de contrôle" />
+                            <div className="grid grid-cols-2 gap-2">
+                              <select name="phaseId" defaultValue={step.phaseId ?? ""} className="h-10 rounded-lg border border-line bg-white px-3 text-sm">
+                                <option value="">Phase non spécifiée</option>
+                                {detail.phases.map((phase) => (
+                                  <option key={phase.id} value={phase.id}>
+                                    {labelFor(PROCEDURE_PHASE_LABELS, phase.phase)} — {phase.title}
+                                  </option>
+                                ))}
+                              </select>
+                              <select name="stepKind" defaultValue={step.stepKind} className="h-10 rounded-lg border border-line bg-white px-3 text-sm">
+                                {Object.entries(PROCEDURE_STEP_KIND_LABELS).map(([value, label]) => (
+                                  <option key={value} value={value}>{label}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="flex flex-wrap gap-3 text-xs text-navy-800">
+                              <label className="inline-flex items-center gap-1.5"><input type="checkbox" name="isHoldPoint" defaultChecked={step.isHoldPoint} /> Point d&apos;arrêt</label>
+                            </div>
                             <div className="grid grid-cols-2 gap-2">
                               <select name="controlType" defaultValue={step.controlType} className="h-10 rounded-lg border border-line bg-white px-3 text-sm">
                                 {controlTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
@@ -277,6 +317,24 @@ export default async function ProcedureVersionPage({
                     <input name="title" required placeholder="Titre de l'étape *" className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" />
                     <input name="description" defaultValue="" placeholder="Description / mode opératoire" className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" />
                     <input name="criteria" defaultValue="" placeholder="Critère de contrôle attendu" className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <select name="phaseId" defaultValue="" className="h-10 rounded-lg border border-line bg-white px-3 text-sm">
+                        <option value="">Phase non spécifiée</option>
+                        {detail.phases.map((phase) => (
+                          <option key={phase.id} value={phase.id}>
+                            {labelFor(PROCEDURE_PHASE_LABELS, phase.phase)} — {phase.title}
+                          </option>
+                        ))}
+                      </select>
+                      <select name="stepKind" defaultValue="control" className="h-10 rounded-lg border border-line bg-white px-3 text-sm">
+                        {Object.entries(PROCEDURE_STEP_KIND_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>{label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-xs text-navy-800">
+                      <label className="inline-flex items-center gap-1.5"><input type="checkbox" name="isHoldPoint" /> Point d&apos;arrêt</label>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       <select name="controlType" defaultValue="visual" className="h-10 rounded-lg border border-line bg-white px-3 text-sm">
                         {controlTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}

@@ -143,6 +143,21 @@ async function loadVersion(versionId: string) {
 
 const editableStatuses = new Set(["draft", "to_correct"]);
 
+async function assertPhaseInVersion(phaseId: string | null, versionId: string) {
+  if (!phaseId) return;
+  const rows = await db
+    .select({ id: procedurePhases.id })
+    .from(procedurePhases)
+    .where(
+      and(
+        eq(procedurePhases.id, phaseId),
+        eq(procedurePhases.procedureVersionId, versionId),
+      ),
+    )
+    .limit(1);
+  if (!rows[0]) throw new Error("Phase invalide pour cette version.");
+}
+
 /* -------------------------------------------------------------------------- */
 /* Procédures                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -519,6 +534,12 @@ export async function addProcedureStepAction(formData: FormData): Promise<void> 
   const parsed = procedureStepFormSchema.safeParse(formObject(formData));
   if (!parsed.success) fail(path, firstError(parsed.error));
 
+  try {
+    await assertPhaseInVersion(parsed.data.phaseId, versionId);
+  } catch (error) {
+    fail(path, error instanceof Error ? error.message : "Phase invalide.");
+  }
+
   const maxPosition = await db
     .select({ position: procedureSteps.position })
     .from(procedureSteps)
@@ -545,6 +566,9 @@ export async function addProcedureStepAction(formData: FormData): Promise<void> 
       description: parsed.data.description,
       criteria: parsed.data.criteria,
       controlType: parsed.data.controlType,
+      phaseId: parsed.data.phaseId,
+      stepKind: parsed.data.stepKind,
+      isHoldPoint: parsed.data.isHoldPoint,
       isMandatory: parsed.data.isMandatory,
       requiresMeasurement: parsed.data.requiresMeasurement,
       measurementUnit: parsed.data.measurementUnit,
@@ -573,6 +597,12 @@ export async function updateProcedureStepAction(formData: FormData): Promise<voi
   const parsed = procedureStepFormSchema.safeParse(formObject(formData));
   if (!parsed.success) fail(path, firstError(parsed.error));
 
+  try {
+    await assertPhaseInVersion(parsed.data.phaseId, versionId);
+  } catch (error) {
+    fail(path, error instanceof Error ? error.message : "Phase invalide.");
+  }
+
   const current = await db
     .select({ position: procedureSteps.position })
     .from(procedureSteps)
@@ -596,6 +626,9 @@ export async function updateProcedureStepAction(formData: FormData): Promise<voi
       description: parsed.data.description,
       criteria: parsed.data.criteria,
       controlType: parsed.data.controlType,
+      phaseId: parsed.data.phaseId,
+      stepKind: parsed.data.stepKind,
+      isHoldPoint: parsed.data.isHoldPoint,
       isMandatory: parsed.data.isMandatory,
       requiresMeasurement: parsed.data.requiresMeasurement,
       measurementUnit: parsed.data.measurementUnit,

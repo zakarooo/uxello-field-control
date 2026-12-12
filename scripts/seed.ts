@@ -243,12 +243,15 @@ const WORK_ORDERS = [
 ];
 
 async function seed() {
-  // Remise à zéro privilégiée : les signatures sont normalement immuables.
+  // Remise à zéro privilégiée : les signatures et revues sont normalement immuables.
   await db.execute(sql`ALTER TABLE signatures DISABLE TRIGGER signatures_immutability`);
+  await db.execute(sql`ALTER TABLE procedure_reviews DISABLE TRIGGER procedure_reviews_immutability`);
   try {
+    await db.execute(sql`delete from procedure_reviews`);
     await db.execute(sql`delete from signatures`);
   } finally {
     await db.execute(sql`ALTER TABLE signatures ENABLE TRIGGER signatures_immutability`);
+    await db.execute(sql`ALTER TABLE procedure_reviews ENABLE TRIGGER procedure_reviews_immutability`);
   }
 
   const existingOrg = await db

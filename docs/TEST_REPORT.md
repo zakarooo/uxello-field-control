@@ -12,8 +12,8 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 | Tests unitaires | `npm run test:unit` | 13 fichiers, 76 tests réussis | **CONFIRMÉ** |
 | Tests d'intégration | `npm run test:integration` | 10 fichiers, 56 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
-| Tests E2E | `npm run test:e2e` | 25 tests réussis sur Chromium | **CONFIRMÉ** |
-| E2E Neon | `npm run test:e2e:neon` | 25 tests réussis sur Neon preproduction (Postgres + S3) | **CONFIRMÉ** |
+| Tests E2E | `npm run test:e2e` | 26 tests réussis sur Chromium | **CONFIRMÉ** |
+| E2E Neon | `npm run test:e2e:neon` | 26 tests réussis sur Neon preproduction (Postgres + S3) | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
@@ -214,7 +214,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Suppression et cohérence des métadonnées.
 - Dispatch local via l'abstraction de stockage.
 
-## Tests E2E — 25 tests
+## Tests E2E — 26 tests
 
 - 2 tests d'exploitation :
   - sonde `GET /api/health` : base et stockage disponibles ;
@@ -239,6 +239,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - rejet motivé avec retour en cours ;
   - lisibilité mobile 390 px de la restitution.
 - 1 test de cycle de vie des anomalies : création, refus de rôle, résolution, validation QSE et clôture.
+- 1 test de recette métier : rédaction QSE, revue technique, revue QSE et publication du mode opératoire Q-Fuel.
 
 Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut) et ne réutilisent plus un serveur de développement.
 
@@ -253,8 +254,10 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0012_lying_switch.sql` (statuts de revue et cycle de revue) appliquée sur DEV et rejouée sur TEST.
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
-- Incrément 4 des modes opératoires : **76 tests unitaires, 56 tests d'intégration, 25 tests E2E, build 41 routes**.
-- E2E incrément 4 rejoué sur Neon preproduction : **25 tests réussis**.
+- Incrément 4 des modes opératoires : **76 tests unitaires, 56 tests d'intégration, 26 tests E2E, build 41 routes**.
+- E2E incrément 4 rejoué sur Neon preproduction : **26 tests réussis**, dont la recette métier complète du mode opératoire.
+- Recette métier détaillée : `docs/RECETTE_METIER_MODES_OPERATOIRES.md` — validation experte encore requise.
+- Seed DEMO corrigé : suppression préalable des revues de procédure avant les signatures, pour respecter les triggers d'immuabilité.
 - L'écran d'exécution expose le cadrage, les phases, les risques, les mesures de sécurité et les points d'arrêt ; les contrôles sont regroupés par phase.
 - Les checklists historiques sans phase restent affichées dans un groupe « Contrôles historiques ».
 - `npm run db:check` sur DEV : **15 migrations, tables et triggers modes opératoires OK**.
@@ -270,7 +273,7 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - E2E complet avec `STORAGE_DRIVER=s3` : **22 tests réussis**.
 - PostgreSQL Neon 18.7 : **50 tables**, **8 triggers**, migrations appliquées sans erreur.
 - Seed DEMO chargé sur Neon : 14 interventions, 6 anomalies, comptes fictifs.
-- E2E complet `npm run test:e2e:neon` sur Neon preproduction (Postgres + Neon S3) : **25 tests réussis**.
+- E2E complet `npm run test:e2e:neon` sur Neon preproduction (Postgres + Neon S3) : **26 tests réussis**.
 - Script `storage:verify` exécuté en dry-run sur DEMO : 4 objets vérifiés, 0 échec (dont artefacts E2E).
 - Validation d'environnement : `s3` exige bucket et identifiants ; stockage local refusé sur Vercel.
 - Sonde `GET /api/health` et en-têtes de sécurité vérifiés en E2E.

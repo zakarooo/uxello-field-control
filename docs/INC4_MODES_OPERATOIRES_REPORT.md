@@ -61,15 +61,28 @@ Chaque groupe affiche son avancement. Les points d'arrêt restent signalés par 
 | `npm run test:unit` | **13 fichiers, 76 tests** |
 | `npm run test:integration` | **10 fichiers, 56 tests** |
 | `npm run build` | Compilation réussie, 41 routes |
-| `npm run test:e2e` | **25 tests** |
+| `npm run test:e2e` | **26 tests** |
 | `npm run verify` | **EXIT=0** |
-| E2E Neon preproduction | **25 tests réussis** après seed de la branche |
+| E2E Neon preproduction | **26 tests réussis** après seed de la branche |
 
 Tests ajoutés :
 
 - `tests/unit/procedure-phases.test.ts` — regroupement des phases et placement de l'héritage.
 - `tests/integration/procedure-modes.test.ts` — espace d'exécution exposant phases, risques et sécurité.
 - `tests/e2e/execution.spec.ts` — présence du mode opératoire et des groupes de phases.
+- `tests/e2e/zz-recette-metier.spec.ts` — rédaction QSE, revue technique, revue QSE et publication du mode opératoire Q-Fuel.
+
+## 5 bis. Recette métier automatisée
+
+Scénario exécuté sur DEV et sur Neon preproduction :
+
+1. QSE ajoute une étape au brouillon Q-Fuel et la rattache à la phase Exécution.
+2. QSE soumet à la revue technique.
+3. Responsable d'affaires approuve la revue technique.
+4. Administrateur approuve la revue QSE.
+5. Directeur publie la version.
+
+Le scénario vérifie la séparation des rôles, la complétude et l'absence de contournement. Il a révélé un défaut de seed : la suppression des signatures déclenchait le trigger d'immuabilité des revues. Le seed désactive désormais temporairement ce trigger et supprime les revues avant les signatures.
 
 ## 6. Limites restantes
 
