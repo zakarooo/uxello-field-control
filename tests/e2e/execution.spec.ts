@@ -18,6 +18,8 @@ test.describe("exécution terrain", () => {
     await login(page, "technicien@demo.local");
     await page.goto(WORK_ORDER_EXECUTION);
     await expect(page.getByRole("heading", { name: "Exécution terrain" })).toBeVisible();
+    await expect(page.getByText("Mode opératoire applicable").first()).toBeVisible();
+    await expect(page.getByText("Contrôles historiques").first()).toBeVisible();
 
     const conforme = page.locator('input[name="result"][value="conforme"]').first();
     await conforme.check({ force: true });

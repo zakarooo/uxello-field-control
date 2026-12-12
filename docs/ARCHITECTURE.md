@@ -208,6 +208,8 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Les transitions de revue créent des notifications applicatives pour les validateurs, l'auteur et les diffuseurs.
 - La boîte de notifications est accessible depuis la barre supérieure ; chaque utilisateur ne voit que ses notifications.
 - La migration Neon est préparée et vérifiable en lecture seule via `npm run db:check:neon`.
+- L'écran d'exécution regroupe les contrôles par phase et affiche le cadrage, les risques, les mesures de sécurité et les points d'arrêt du mode opératoire.
+- Les checklists historiques sans phase restent lisibles dans un groupe dédié, sans blocage rétroactif.
 
 ## Interface
 

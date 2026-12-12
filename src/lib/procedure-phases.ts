@@ -42,3 +42,31 @@ export function phaseGateBlockers(
     return !item.hasResponse;
   });
 }
+
+export type ProcedurePhaseGroup<T> = {
+  key: string;
+  phaseKey: string | null;
+  position: number | null;
+  items: T[];
+};
+
+export function groupItemsByPhase<T extends { phaseKey: string | null }>(
+  items: readonly T[],
+): ProcedurePhaseGroup<T>[] {
+  const groups = new Map<string, ProcedurePhaseGroup<T>>();
+  for (const item of items) {
+    const key = item.phaseKey ?? "__legacy__";
+    const group = groups.get(key) ?? {
+      key,
+      phaseKey: item.phaseKey,
+      position: procedurePhaseRank(item.phaseKey),
+      items: [],
+    };
+    group.items.push(item);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()].sort(
+    (left, right) => (left.position ?? 999) - (right.position ?? 999),
+  );
+}

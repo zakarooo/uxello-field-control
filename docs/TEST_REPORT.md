@@ -9,8 +9,8 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 13 fichiers, 75 tests réussis | **CONFIRMÉ** |
-| Tests d'intégration | `npm run test:integration` | 10 fichiers, 55 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 13 fichiers, 76 tests réussis | **CONFIRMÉ** |
+| Tests d'intégration | `npm run test:integration` | 10 fichiers, 56 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 25 tests réussis sur Chromium | **CONFIRMÉ** |
 | E2E Neon | `npm run test:e2e:neon` | 25 tests réussis sur Neon preproduction (Postgres + S3) | **CONFIRMÉ** |
@@ -18,7 +18,7 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 75 tests
+## Tests unitaires — 76 tests
 
 ### `tests/unit/permissions.test.ts` — 7 tests
 
@@ -30,7 +30,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Combinaisons `hasAnyPermission`.
 - Séparation rédaction / revue technique / revue QSE / publication.
 
-### `tests/unit/procedure-phases.test.ts` — 6 tests
+### `tests/unit/procedure-phases.test.ts` — 7 tests
 
 - Ordre des phases de préparation à la remise en service.
 - Non-régression des checklists historiques sans phase.
@@ -38,6 +38,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Cumul des phases amont et ignorance des phases aval.
 - Non-blocage d'un contrôle optionnel, déjà répondu ou ignoré.
 - Absence de blocage pour la phase de préparation.
+- Regroupement des contrôles dans l'ordre des phases, héritage en dernier.
 
 ### `tests/unit/procedure-workflow.test.ts` — 3 tests
 
@@ -131,7 +132,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus d'un niveau déjà décidé ou non applicable.
 - Résumé des résultats sans compter les non testés comme conformes.
 
-## Tests d'intégration — 55 tests
+## Tests d'intégration — 56 tests
 
 ### `tests/integration/procedures.test.ts` — 3 tests
 
@@ -139,13 +140,14 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Refus de modification des étapes d'une version publiée.
 - Signalement d'une génération sans procédure publiée applicable (aucune checklist créée, équipement listé comme manquant).
 
-### `tests/integration/procedure-modes.test.ts` — 6 tests
+### `tests/integration/procedure-modes.test.ts` — 7 tests
 
 - Snapshot de checklist avec phases, type d'étape et point d'arrêt.
 - Génération automatique d'un point d'arrêt bloquant sans doublon.
 - Blocage serveur de l'exécution tant que préparation et sécurité ne sont pas renseignées.
 - Non-blocage d'une phase de sécurité ignorée ou non obligatoire.
 - Snapshot de rapport enrichi avec le cadrage, les phases, les risques et la sécurité.
+- Espace d'exécution exposant phases, risques et mesures de sécurité.
 - Immuabilité des nouvelles tables et des revues sur version publiée.
 - Version brouillon toujours modifiable.
 
@@ -219,7 +221,9 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - en-têtes de sécurité HTTP sur une page publique.
 - 5 tests d'authentification et de tableau de bord.
 - 2 tests de patrimoine et documents privés.
-- 2 tests d'exécution terrain.
+- 2 tests d'exécution terrain :
+  - saisie d'un contrôle et d'une mesure, avec mode opératoire et groupes de phases affichés ;
+  - refus d'exécution d'une intervention non affectée.
 - 3 tests de fiches intelligentes :
   - mobile 390 px avec commentaire proposé, photo et lien anomalie prérempli ;
   - clôture refusée sans photo et signature obligatoires ;
@@ -249,7 +253,9 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0012_lying_switch.sql` (statuts de revue et cycle de revue) appliquée sur DEV et rejouée sur TEST.
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
-- Incrément 3 des modes opératoires : **75 tests unitaires, 55 tests d'intégration, 25 tests E2E, build 41 routes**.
+- Incrément 4 des modes opératoires : **76 tests unitaires, 56 tests d'intégration, 25 tests E2E, build 41 routes**.
+- L'écran d'exécution expose le cadrage, les phases, les risques, les mesures de sécurité et les points d'arrêt ; les contrôles sont regroupés par phase.
+- Les checklists historiques sans phase restent affichées dans un groupe « Contrôles historiques ».
 - `npm run db:check` sur DEV : **15 migrations, tables et triggers modes opératoires OK**.
 - Le snapshot de rapport inclut le cadrage, les phases, les risques et les mesures de sécurité.
 - Les notifications de revue technique, QSE, publication, suspension et archivage sont créées et consultables.

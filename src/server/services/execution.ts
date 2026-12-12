@@ -10,6 +10,9 @@ import {
   customers,
   equipment,
   measurements,
+  procedurePhases,
+  procedureRisks,
+  procedureSafetyMeasures,
   procedureVersions,
   procedures,
   sites,
@@ -74,6 +77,42 @@ export type ExecutionItem = {
   }>;
 };
 
+export type ExecutionModeOperatoire = {
+  objective: string | null;
+  scope: string | null;
+  installationType: string | null;
+  prerequisites: string | null;
+  safetyConditions: string | null;
+  returnToServiceConditions: string | null;
+  anomalyManagement: string | null;
+  phases: Array<{
+    id: string;
+    phase: string;
+    position: number;
+    title: string;
+    description: string | null;
+    objective: string | null;
+  }>;
+  risks: Array<{
+    id: string;
+    position: number;
+    hazard: string;
+    severity: string;
+    probability: string;
+    prevention: string | null;
+    residualRisk: string | null;
+  }>;
+  safetyMeasures: Array<{
+    id: string;
+    position: number;
+    measureType: string;
+    description: string;
+    requiresAuthorization: boolean;
+    verification: string | null;
+    restoration: string | null;
+  }>;
+};
+
 export type ExecutionChecklist = {
   id: string;
   equipmentId: string | null;
@@ -81,6 +120,7 @@ export type ExecutionChecklist = {
   procedureReference: string;
   versionNumber: number;
   status: string;
+  modeOperatoire: ExecutionModeOperatoire;
   items: ExecutionItem[];
   answered: number;
   total: number;
@@ -144,6 +184,7 @@ export async function getExecutionWorkspace(
   const checklistRows = await db
     .select({
       id: checklists.id,
+      procedureVersionId: checklists.procedureVersionId,
       equipmentId: checklists.equipmentId,
       equipmentRef: equipment.internalRef,
       procedureReference: procedures.reference,
@@ -158,6 +199,68 @@ export async function getExecutionWorkspace(
     .orderBy(checklists.generatedAt);
 
   const checklistIds = checklistRows.map((checklist) => checklist.id);
+  const versionIds = [...new Set(checklistRows.map((checklist) => checklist.procedureVersionId))];
+
+  const [modeRows, phaseRows, riskRows, safetyRows] = versionIds.length
+    ? await Promise.all([
+        db
+          .select({
+            id: procedureVersions.id,
+            objective: procedureVersions.objective,
+            scope: procedureVersions.scope,
+            installationType: procedureVersions.installationType,
+            prerequisites: procedureVersions.prerequisites,
+            safetyConditions: procedureVersions.safetyConditions,
+            returnToServiceConditions: procedureVersions.returnToServiceConditions,
+            anomalyManagement: procedureVersions.anomalyManagement,
+          })
+          .from(procedureVersions)
+          .where(inArray(procedureVersions.id, versionIds)),
+        db
+          .select({
+            id: procedurePhases.id,
+            procedureVersionId: procedurePhases.procedureVersionId,
+            phase: procedurePhases.phase,
+            position: procedurePhases.position,
+            title: procedurePhases.title,
+            description: procedurePhases.description,
+            objective: procedurePhases.objective,
+          })
+          .from(procedurePhases)
+          .where(inArray(procedurePhases.procedureVersionId, versionIds))
+          .orderBy(procedurePhases.position),
+        db
+          .select({
+            id: procedureRisks.id,
+            procedureVersionId: procedureRisks.procedureVersionId,
+            position: procedureRisks.position,
+            hazard: procedureRisks.hazard,
+            severity: procedureRisks.severity,
+            probability: procedureRisks.probability,
+            prevention: procedureRisks.prevention,
+            residualRisk: procedureRisks.residualRisk,
+          })
+          .from(procedureRisks)
+          .where(inArray(procedureRisks.procedureVersionId, versionIds))
+          .orderBy(procedureRisks.position),
+        db
+          .select({
+            id: procedureSafetyMeasures.id,
+            procedureVersionId: procedureSafetyMeasures.procedureVersionId,
+            position: procedureSafetyMeasures.position,
+            measureType: procedureSafetyMeasures.measureType,
+            description: procedureSafetyMeasures.description,
+            requiresAuthorization: procedureSafetyMeasures.requiresAuthorization,
+            verification: procedureSafetyMeasures.verification,
+            restoration: procedureSafetyMeasures.restoration,
+          })
+          .from(procedureSafetyMeasures)
+          .where(inArray(procedureSafetyMeasures.procedureVersionId, versionIds))
+          .orderBy(procedureSafetyMeasures.position),
+      ])
+    : [[], [], [], []];
+
+  const modeByVersion = new Map(modeRows.map((row) => [row.id, row]));
   const itemRows = checklistIds.length
     ? await db
         .select({
@@ -331,9 +434,52 @@ export async function getExecutionWorkspace(
   }
 
   const checklistsWithItems: ExecutionChecklist[] = checklistRows.map((checklist) => {
+    const { procedureVersionId, ...checklistData } = checklist;
     const items = itemsByChecklist.get(checklist.id) ?? [];
+    const mode = modeByVersion.get(procedureVersionId);
     return {
-      ...checklist,
+      ...checklistData,
+      modeOperatoire: {
+        objective: mode?.objective ?? null,
+        scope: mode?.scope ?? null,
+        installationType: mode?.installationType ?? null,
+        prerequisites: mode?.prerequisites ?? null,
+        safetyConditions: mode?.safetyConditions ?? null,
+        returnToServiceConditions: mode?.returnToServiceConditions ?? null,
+        anomalyManagement: mode?.anomalyManagement ?? null,
+        phases: phaseRows
+          .filter((phase) => phase.procedureVersionId === procedureVersionId)
+          .map((phase) => ({
+            id: phase.id,
+            phase: phase.phase,
+            position: phase.position,
+            title: phase.title,
+            description: phase.description,
+            objective: phase.objective,
+          })),
+        risks: riskRows
+          .filter((risk) => risk.procedureVersionId === procedureVersionId)
+          .map((risk) => ({
+            id: risk.id,
+            position: risk.position,
+            hazard: risk.hazard,
+            severity: risk.severity,
+            probability: risk.probability,
+            prevention: risk.prevention,
+            residualRisk: risk.residualRisk,
+          })),
+        safetyMeasures: safetyRows
+          .filter((measure) => measure.procedureVersionId === procedureVersionId)
+          .map((measure) => ({
+            id: measure.id,
+            position: measure.position,
+            measureType: measure.measureType,
+            description: measure.description,
+            requiresAuthorization: measure.requiresAuthorization,
+            verification: measure.verification,
+            restoration: measure.restoration,
+          })),
+      },
       items,
       total: items.length,
       answered: items.filter((item) => item.response?.result).length,

@@ -29,13 +29,17 @@ import {
 } from "@/components/ui";
 import { FormError } from "@/components/form-fields";
 import { ChecklistResponseForm } from "@/components/checklist-response-form";
+import { ExecutionModeSummary } from "@/components/execution-mode-summary";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   CHECKLIST_RESULT_LABELS,
   MEASUREMENT_RESULT_LABELS,
+  PROCEDURE_PHASE_LABELS,
   formatDate,
   formatDateTime,
+  labelFor,
 } from "@/lib/labels";
+import { groupItemsByPhase } from "@/lib/procedure-phases";
 import {
   addMeasurementAction,
   completeWorkOrderAction,
@@ -230,7 +234,21 @@ export default async function WorkOrderExecutionPage({
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 pt-3">
-                {checklist.items.map((item) => {
+                <ExecutionModeSummary mode={checklist.modeOperatoire} />
+                {groupItemsByPhase(checklist.items).map((group) => (
+                  <div key={group.key} className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-navy-800">
+                        {group.phaseKey
+                          ? labelFor(PROCEDURE_PHASE_LABELS, group.phaseKey)
+                          : "Contrôles historiques"}
+                      </p>
+                      <Badge tone="neutral">
+                        {group.items.filter((groupItem) => groupItem.response?.result).length}/
+                        {group.items.length}
+                      </Badge>
+                    </div>
+                    {group.items.map((item) => {
                   const snapshot = item.snapshot as {
                     description?: string;
                     criteria?: string;
@@ -455,6 +473,8 @@ export default async function WorkOrderExecutionPage({
                     </div>
                   );
                 })}
+                  </div>
+                ))}
               </CardContent>
             </Card>
             );

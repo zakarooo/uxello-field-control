@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PROCEDURE_PHASE_ORDER,
+  groupItemsByPhase,
   phaseGateBlockers,
   procedurePhaseRank,
   type PhaseGateItem,
@@ -68,5 +69,23 @@ describe("verrouillage des phases de mode opératoire", () => {
 
   it("ne bloque pas une phase sans phase amont", () => {
     expect(phaseGateBlockers([item()], "preparation")).toEqual([]);
+  });
+
+  it("regroupe les contrôles dans l'ordre des phases et place l'héritage en dernier", () => {
+    const groups = groupItemsByPhase([
+      { id: "exec", phaseKey: "execution" },
+      { id: "legacy", phaseKey: null },
+      { id: "prep", phaseKey: "preparation" },
+      { id: "safety", phaseKey: "safety" },
+    ]);
+
+    expect(groups.map((group) => group.key)).toEqual([
+      "preparation",
+      "safety",
+      "execution",
+      "__legacy__",
+    ]);
+    expect(groups[0].items.map((entry) => entry.id)).toEqual(["prep"]);
+    expect(groups[3].items.map((entry) => entry.id)).toEqual(["legacy"]);
   });
 });

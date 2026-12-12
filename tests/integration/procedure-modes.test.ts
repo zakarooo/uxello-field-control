@@ -29,6 +29,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import type { Actor } from "@/server/auth/actor";
 import {
   getChecklistPhaseGateBlockers,
+  getExecutionWorkspace,
 } from "@/server/services/execution";
 import { generateChecklistsForWorkOrder } from "@/server/services/procedures";
 import { buildWorkOrderReportSnapshot } from "@/server/services/reports";
@@ -448,6 +449,24 @@ describe("modes opératoires — fondations", () => {
     expect(checklist.modeOperatoire.objective).toContain("Préparer");
     expect(checklist.items[0].phaseKey).toBe("preparation");
     expect(checklist.items.some((item) => item.isHoldPoint)).toBe(true);
+  });
+
+  it("expose les phases, risques et mesures de sécurité dans l'espace d'exécution", async () => {
+    const fixture = await createFixture();
+    const actor = actorFor(fixture.organizationId, fixture.userId);
+    await generateChecklistsForWorkOrder(actor, fixture.workOrderId);
+
+    const workspace = await getExecutionWorkspace(actor, fixture.workOrderId);
+    expect(workspace).not.toBeNull();
+    if (!workspace) return;
+
+    expect(workspace.checklists).toHaveLength(1);
+    const checklist = workspace.checklists[0];
+    expect(checklist.modeOperatoire.objective).toContain("Préparer");
+    expect(checklist.modeOperatoire.phases).toHaveLength(3);
+    expect(checklist.modeOperatoire.risks).toHaveLength(1);
+    expect(checklist.modeOperatoire.safetyMeasures).toHaveLength(1);
+    expect(checklist.items[0].phaseKey).toBe("preparation");
   });
 
   it("protège le contenu publié et les revues", async () => {
