@@ -2,13 +2,23 @@
 
 Date : 12 décembre 2026  
 Branche : `feat/modes-operatoires-inc3`  
-Statut : **préparée, non exécutée**. Aucune migration n'a été appliquée à la branche Neon de production.
+Statut : **migration exécutée et validée sur la branche Neon `preproduction` ; production non modifiée**.
 
-## 1. État attendu
+## 0. Résultat de la préproduction
 
-La branche Neon `production` (`br-ancient-haze-bgljb2wn`) contient encore le schéma antérieur aux modes opératoires. Les migrations `0010` à `0014` ne sont pas appliquées.
+- Branche : `preproduction` (`br-aged-rain-bgz7b92b`), parent `production`.
+- Avant migration : **10 migrations**, tables modes opératoires manquantes.
+- Après migration : **15 migrations**, tables et triggers **OK**.
+- Bucket `uxello-documents` copié sur la branche avec ses objets.
+- Seed DEMO exécuté sur la branche.
+- E2E complet contre Neon preproduction Postgres + bucket : **25 tests réussis**.
+- La branche `production` (`br-ancient-haze-bgljb2wn`) n'a **pas** été migrée.
 
-Avant migration, la vérification en lecture seule doit signaler des tables manquantes :
+## 1. État des branches
+
+Sur la branche `preproduction`, la vérification avant migration a signalé **10 migrations** et des tables manquantes ; après migration, elle est verte (15 migrations, tables et triggers OK).
+
+Sur la branche `production`, les migrations `0010` à `0014` ne sont **pas** appliquées. La vérification en lecture seule y signalera encore des tables manquantes :
 
 ```powershell
 npm run db:check:neon

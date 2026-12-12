@@ -82,7 +82,7 @@ Validation complète contre Neon Postgres + Neon Object Storage :
 npm run test:e2e:neon
 ```
 
-Résultat attendu après incrément 3 : **25 tests réussis**.
+Résultat validé sur la branche Neon `preproduction` : **25 tests réussis**. La branche `production` reste non migrée.
 
 Procédure détaillée : `docs/NEON_MIGRATION_INC3.md`.
 

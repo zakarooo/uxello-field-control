@@ -53,7 +53,12 @@ Notifications créées lors des transitions :
 - Script `npm run db:check` / `db:check:neon` : vérification **en lecture seule** des tables et triggers des modes opératoires.
 - Documentation `docs/NEON_MIGRATION_INC3.md` : préconditions, séquence, contrôles et retour arrière.
 - Vérification locale : **15 migrations**, tables et triggers OK.
-- La branche Neon de production n'a pas été migrée.
+- Branche Neon `preproduction` (`br-aged-rain-bgz7b92b`) créée depuis `production`.
+- Avant migration : 10 migrations, tables manquantes.
+- Après migration : **15 migrations**, tables et triggers OK.
+- Bucket `uxello-documents` copié sur la branche, seed DEMO exécuté.
+- E2E contre Neon preproduction Postgres + bucket : **25/25**.
+- La branche Neon de production n'a **pas** été migrée.
 
 ## 5. Tests
 
@@ -85,5 +90,5 @@ Tests ajoutés :
 
 ## 7. Décision
 
-**GO** pour valider l'incrément 3 et préparer la migration Neon en préproduction.  
-**NO GO** pour un déploiement ou une migration de production sans sauvegarde, fenêtre de migration et validation humaine.
+**GO** pour valider l'incrément 3 et la migration Neon de `preproduction`.
+**NO GO** pour migrer la branche `production` ou déployer sans sauvegarde, fenêtre de migration et validation humaine.
