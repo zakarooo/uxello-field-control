@@ -63,6 +63,7 @@ Chaque groupe affiche son avancement. Les points d'arrêt restent signalés par 
 | `npm run build` | Compilation réussie, 41 routes |
 | `npm run test:e2e` | **25 tests** |
 | `npm run verify` | **EXIT=0** |
+| E2E Neon preproduction | **25 tests réussis** après seed de la branche |
 
 Tests ajoutés :
 

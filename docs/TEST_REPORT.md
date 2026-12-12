@@ -254,6 +254,7 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
 - Incrément 4 des modes opératoires : **76 tests unitaires, 56 tests d'intégration, 25 tests E2E, build 41 routes**.
+- E2E incrément 4 rejoué sur Neon preproduction : **25 tests réussis**.
 - L'écran d'exécution expose le cadrage, les phases, les risques, les mesures de sécurité et les points d'arrêt ; les contrôles sont regroupés par phase.
 - Les checklists historiques sans phase restent affichées dans un groupe « Contrôles historiques ».
 - `npm run db:check` sur DEV : **15 migrations, tables et triggers modes opératoires OK**.
