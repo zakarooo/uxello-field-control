@@ -127,6 +127,7 @@ Les comptes et données sont **entièrement fictifs**.
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production |
 | `npm run start` | Serveur de production |
+| `npm run start:preprod` | Serveur local connecté à la préproduction Neon (port 3200) |
 | `npm run typecheck` | Vérification TypeScript |
 | `npm run lint` | ESLint |
 | `npm run test:unit` | Tests unitaires Vitest |

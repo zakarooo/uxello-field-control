@@ -2,8 +2,26 @@
 
 Date : 12 décembre 2026  
 Environnement : branche Neon `preproduction` (`br-aged-rain-bgz7b92b`) + bucket `uxello-documents`  
-Application : build local `next start` avec `.env.neon.preprod.local`  
+Application : `http://localhost:3200` (`npm run start:preprod`)
 Statut : **recette technique automatisée validée ; validation métier experte en attente**.
+
+## 0. Session de recette
+
+L'application de recette tourne sur `http://localhost:3200`, connectée à la base et au bucket **preproduction**. La production n'est pas utilisée.
+
+```powershell
+npm run start:preprod
+```
+
+Contrôle de santé :
+
+```powershell
+Invoke-RestMethod http://localhost:3200/api/health
+```
+
+Attendu : `status: ok`, `database: ok`, `storage: s3`.
+
+Les experts doivent utiliser les comptes DEMO ci-dessous et consigner leurs observations dans la section 4. Aucun agent ne prononce la validation métier.
 
 ## 1. Rôles et comptes de démonstration
 
@@ -184,3 +202,27 @@ L'agent ne valide pas :
 
 **GO technique** pour poursuivre la recette métier avec des experts.  
 **Validation métier non prononcée** : elle doit être réalisée par les responsables techniques, QSE et direction sur les scenarios S1 à S12.
+
+## 7. Compte-rendu de recette
+
+| Scénario | Résultat observé | Observation / écart | Validé par | Date |
+|---|---|---|---|---|
+| S1 — Rédaction | | | | |
+| S2 — Revue technique | | | | |
+| S3 — Revue QSE | | | | |
+| S4 — Publication | | | | |
+| S5 — Séparation | | | | |
+| S6 — Complétude | | | | |
+| S7 — Exécution par phases | | | | |
+| S8 — Point d'arrêt | | | | |
+| S9 — Suspension / reprise / archivage | | | | |
+| S10 — Notifications | | | | |
+| S11 — Rapport PDF | | | | |
+| S12 — Mobile | | | | |
+
+**Décision de recette :** ☐ GO métier ☐ GO avec réserves ☐ NO GO
+
+**Réserves / actions :**
+
+**Validé par :**
+Nom, fonction, date, signature.
