@@ -25,6 +25,7 @@ export type DashboardFilters = {
   activity: ActivityValue | null;
   responsibleId: string | null;
   fromDate: string | null;
+  toDate: string | null;
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -53,11 +54,14 @@ export function parseDashboardFilters(input: RawSearchParams): DashboardFilters 
   const responsibleIdRaw = first(input.responsible);
 
   let fromDate: string | null = null;
+  let toDate: string | null = null;
   if (period !== "all") {
     const days = Number(period);
-    const date = new Date();
-    date.setDate(date.getDate() - days);
-    fromDate = date.toISOString().slice(0, 10);
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - days);
+    fromDate = start.toISOString().slice(0, 10);
+    toDate = end.toISOString().slice(0, 10);
   }
 
   return {
@@ -67,6 +71,7 @@ export function parseDashboardFilters(input: RawSearchParams): DashboardFilters 
     activity,
     responsibleId: responsibleIdRaw ? responsibleIdRaw.slice(0, 100) : null,
     fromDate,
+    toDate,
   };
 }
 

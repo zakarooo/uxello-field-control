@@ -54,7 +54,7 @@ Enfin, les **statistiques** ne sont pas encore fiables : la page `/stats` réuti
 | `npm run check:ecc` | **OK** |
 | `npm run typecheck` | **OK** |
 | `npm run lint` | **OK** |
-| `npm run test:unit` | **13 fichiers, 76 tests réussis** |
+| `npm run test:unit` | **15 fichiers, 89 tests réussis** |
 | `npm audit --omit=dev` | **4 vulnérabilités modérées** transitives |
 | Intégration / E2E / build | **NON REJOUÉS** pendant l'audit pour ne pas modifier la base TEST ni les artefacts |
 
@@ -195,7 +195,8 @@ Dernière campagne documentée : 56 tests d'intégration, 26 tests E2E locaux, 2
 - **Responsable technique** : manque d'indicateurs par famille, équipement, mode opératoire et point d'arrêt.
 - **QSE** : manque d'efficacité des CAPA, récidives, conformité par procédure et état des revues.
 
-**Statut : PARTIEL, calculs à corriger, utilité à renforcer.**
+**Statut : PARTIEL, calculs corrigés le 12 décembre 2026, utilité à renforcer.**
+Les bornes de période, les contrôles non renseignés, les filtres client/site des anomalies et des actions en retard sont corrigés et testés. Détail : `docs/P1_STATS_SEED_SECURITY_REPORT.md`. Il reste à ajouter les KPI de tendance, de délai et de couverture des modes opératoires.
 
 ---
 
@@ -228,9 +229,9 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 | Pas de sauvegarde/restauration testée | aucune procédure automatisée ; PITR non testé | P1 |
 | Pas de supervision/alerting | seule sonde `/api/health` | P1 |
 | Pas d'antivirus sur les fichiers | validation MIME/magic bytes seulement (`s3.ts:54-68`) | P1 |
-| Audit parfois absorbé | `procedures.ts:104-112`, `catalog.ts:113-121` | P2 |
-| Seed production insuffisamment gardé | refuse `APP_ENV=production` (`seed.ts:67-68`), mais `.env.neon.local` ne définit pas `APP_ENV` | P1 |
-| Pas de CSP | en-têtes de base seulement (`next.config.ts:7-27`) | P2 |
+| Audit parfois absorbé — **CORRIGÉ** | L'échec d'audit fait désormais échouer l'action (`procedures.ts:96-113`, `catalog.ts:105-122`) ; atomicité transactionnelle encore à faire | P2 |
+| Seed production insuffisamment gardé — **CORRIGÉ** | Garde-fou `scripts/seed-guard.ts` : production refusée, Neon sans `APP_ENV=demo` refusé, tests unitaires | P1 |
+| Pas de CSP — **CORRIGÉ** | `Content-Security-Policy` ajoutée (`next.config.ts:5-21,30`) ; nonce encore à ajouter | P2 |
 | Pas de limitation de débit applicative | hors better-auth | P2 |
 | Pas de rétention/DPO | aucune politique de conservation/export/suppression | P1 |
 | Isolation multi-organisations limitée | premier membership actif (`actor.ts:89`) | P2 |
@@ -258,7 +259,7 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 - `check:ecc` : OK.
 - `typecheck` : OK.
 - `lint` : OK.
-- `test:unit` : 13 fichiers, **76 tests réussis**.
+- `test:unit` : 15 fichiers, **89 tests réussis**.
 - `npm audit --omit=dev` : 4 vulnérabilités modérées.
 
 ### Non rejoués pendant l'audit
@@ -382,15 +383,15 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 ### P1 — Prioritaire
 
 1. **Administration utilisateurs/rôles absente** : `/admin` en lecture seule, aucune création/invitation/désactivation/rôle. Effort moyen.
-2. **Statistiques non fiables** : filtres incohérents, `pending` toujours à zéro, pas de tests. Effort moyen.
+2. **Statistiques non fiables — CORRIGÉ** : bornes de période, contrôles non renseignés et filtres client/site corrigés, tests unitaires ajoutés (`docs/P1_STATS_SEED_SECURITY_REPORT.md`). Effort moyen.
 3. **Pas de SSO/MFA/SCIM** : incompatible avec une intégration SI sérieuse. Effort élevé.
 4. **Pas d'API publique/OpenAPI/webhooks** : intégration SI impossible en l'état. Effort élevé.
 5. **Sauvegarde/restauration non testées** : risque de perte de données. Effort moyen.
 6. **Supervision/alerting absents** : aucune détection d'incident. Effort moyen.
 7. **Antivirus absent** : upload de fichiers non scannés. Effort moyen.
 8. **Rétention/DPO absents** : pas de politique de conservation/export/suppression. Effort moyen.
-9. **Seed production insuffisamment gardé** : `.env.neon.local` sans `APP_ENV=production` peut laisser le seed réinitialiser la production. Effort faible.
-10. **Audit absorbé** sur certaines actions catalogue/procédures. Effort faible.
+9. **Seed production insuffisamment gardé — CORRIGÉ** : garde-fou `scripts/seed-guard.ts`, `APP_ENV=demo` requis sur Neon, 5 tests unitaires. Effort faible.
+10. **Audit absorbé — CORRIGÉ** : l'échec d'audit fait échouer l'action ; transaction mutations + audit encore à ajouter. Effort faible.
 11. **CI/CD absent** : pas de pipeline automatisé. Effort moyen.
 12. **Couverture de tests non mesurée** : pas de seuils, pas de tests stats/RBAC/concurrence. Effort moyen.
 13. **Migration production et déploiement non réalisés** : préproduction seulement. Effort moyen.
@@ -470,8 +471,8 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 ## 14. Feuille de route recommandée
 
 1. ✅ **Corriger le P0 RBAC** sur toutes les pages de lecture + tests négatifs.
-2. **Sécuriser l'exploitation** : garde du seed, audit non absorbé, CSP, rate limiting.
-3. **Fiabiliser les statistiques** : service dédié, définitions documentées, tests, KPI modes opératoires.
+2. ✅ **Sécuriser l'exploitation** : garde du seed, audit non absorbé et CSP faits le 12 décembre 2026 ; rate limiting restant.
+3. ✅ **Fiabiliser les statistiques** : bornes de période, contrôles non renseignés et filtres corrigés, tests ajoutés ; KPI de tendance restant.
 4. **Administration des utilisateurs/rôles** ou préparation SSO/SCIM.
 5. **Sauvegarde/restauration** testées + supervision/alerting.
 6. **CI/CD** : typecheck, lint, unit, intégration, E2E, audit dépendances.

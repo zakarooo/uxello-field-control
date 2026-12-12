@@ -118,7 +118,7 @@ async function audit(
     entityId,
     before: before ?? null,
     after,
-  }).catch((error) => console.error("Audit CRUD échoué", error));
+  });
 }
 
 function revalidateCatalog(...paths: string[]) {

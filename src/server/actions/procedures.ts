@@ -109,7 +109,7 @@ async function audit(
     entityId,
     before: before ?? null,
     after,
-  }).catch((error) => console.error("Audit procédure échoué", error));
+  });
 }
 
 function revalidateProcedure(procedureId: string, versionId?: string) {

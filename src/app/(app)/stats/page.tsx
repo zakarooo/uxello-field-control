@@ -76,9 +76,9 @@ export default async function StatsPage({
           tone={data.kpis.conformityRate >= 0.9 ? "success" : "warning"}
         />
         <KpiCard
-          label="Contrôles non testés"
+          label="Contrôles non testés ou non renseignés"
           value={data.kpis.nonTestedControls}
-          hint={`${data.controlResults.nonApplicable} non applicable(s) · ${data.controlResults.pending} non renseigné(s)`}
+          hint={`${data.controlResults.nonTeste} non testé(s) · ${data.controlResults.pending} non renseigné(s) · ${data.controlResults.nonApplicable} non applicable(s)`}
           icon={<TriangleAlert className="size-4" aria-hidden="true" />}
           tone={data.kpis.nonTestedControls > 0 ? "warning" : "neutral"}
         />
@@ -116,7 +116,8 @@ export default async function StatsPage({
             <p className="mt-2 text-xs leading-5">
               {data.controlResults.conforme} conforme(s), {data.controlResults.nonConforme} non
               conforme(s), {data.controlResults.nonApplicable} non applicable(s),{" "}
-              {data.controlResults.nonTeste} non testé(s).
+              {data.controlResults.nonTeste} non testé(s), {data.controlResults.pending} non
+              renseigné(s).
             </p>
           </div>
           <div>

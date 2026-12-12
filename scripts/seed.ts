@@ -52,6 +52,7 @@ import {
   PERMISSION_DEFINITIONS,
   ROLE_DEFINITIONS,
 } from "../src/lib/permissions";
+import { assertDemoSeedAllowed } from "./seed-guard";
 
 loadScriptEnv();
 
@@ -64,9 +65,7 @@ if (!connectionString) {
     "MIGRATION_DATABASE_URL, DATABASE_URL_UNPOOLED ou DATABASE_URL est requis pour le seed.",
   );
 }
-if (process.env.APP_ENV === "production") {
-  throw new Error("Le seed de démonstration refuse de s'exécuter en production.");
-}
+assertDemoSeedAllowed(process.env.APP_ENV, connectionString);
 
 const { pool, db } = createDatabase(connectionString);
 

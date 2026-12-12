@@ -180,6 +180,7 @@ Les comptes et données sont **entièrement fictifs**.
 - [Incrément 4 — exécution par phases](docs/INC4_MODES_OPERATOIRES_REPORT.md)
 - [Recette métier — modes opératoires](docs/RECETTE_METIER_MODES_OPERATOIRES.md)
 - [Correctif P0 — RBAC des pages](docs/P0_RBAC_CORRECTION_REPORT.md)
+- [P1 — Statistiques, seed, audit et CSP](docs/P1_STATS_SEED_SECURITY_REPORT.md)
 - [Préparation migration Neon](docs/NEON_MIGRATION_INC3.md)
 
 ## Avertissements

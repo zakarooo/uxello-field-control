@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   anomalies,
@@ -16,7 +16,8 @@ import {
 import type { DashboardFilters } from "@/lib/filters";
 import { getVisibleSiteIds, getWorkOrderScopeCondition, siteScopeCondition, type SiteScope } from "@/server/auth/scope";
 import type { Actor } from "@/server/auth/actor";
-import { conformityRate, type ChecklistResultCounts } from "@/lib/validation-workflow";
+import type { ChecklistResultCounts } from "@/lib/validation-workflow";
+import { buildControlResults, completionMetrics } from "@/lib/dashboard-metrics";
 
 const countExpression = sql<number>`count(*)::int`;
 
@@ -89,13 +90,30 @@ export async function getDashboardData(
     workOrderScope,
   ];
 
-  if (filters.fromDate) conditions.push(gte(workOrders.scheduledDate, filters.fromDate));
   if (filters.customerId) conditions.push(eq(workOrders.customerId, filters.customerId));
   if (filters.siteId) conditions.push(eq(workOrders.siteId, filters.siteId));
   if (filters.activity) conditions.push(eq(workOrders.type, filters.activity));
   if (filters.responsibleId) conditions.push(eq(workOrders.responsibleId, filters.responsibleId));
 
-  const where = and(...conditions.filter((condition): condition is SQL => Boolean(condition)));
+  // Périmètre hors période : sert aux indicateurs "à venir" qui ne doivent pas
+  // être bornés par la période sélectionnée.
+  const scopeWhere = and(
+    ...conditions.filter((condition): condition is SQL => Boolean(condition)),
+  );
+
+  const periodConditions: Array<SQL | undefined> = [];
+  if (filters.fromDate && filters.toDate) {
+    // Une intervention sans date planifiée reste comptée via sa date de création.
+    const effectiveDate = sql`coalesce(${workOrders.scheduledDate}, (${workOrders.createdAt})::date)`;
+    periodConditions.push(sql`${effectiveDate} >= ${filters.fromDate}::date`);
+    periodConditions.push(sql`${effectiveDate} <= ${filters.toDate}::date`);
+  }
+
+  const where = and(
+    ...[...conditions, ...periodConditions].filter((condition): condition is SQL =>
+      Boolean(condition),
+    ),
+  );
 
   const statusRows = await db
     .select({ status: workOrders.status, count: countExpression })
@@ -106,10 +124,7 @@ export async function getDashboardData(
   const statusCounts: Record<string, number> = {};
   for (const row of statusRows) statusCounts[row.status] = row.count;
 
-  const total = Object.values(statusCounts).reduce((sum, value) => sum + value, 0);
-  const completed = (statusCounts.validated ?? 0) + (statusCounts.closed ?? 0);
-  const excluded = statusCounts.cancelled ?? 0;
-  const completionBase = total - excluded;
+  const completion = completionMetrics(statusCounts);
 
   const activityRows = await db
     .select({ type: workOrders.type, count: countExpression })
@@ -117,46 +132,39 @@ export async function getDashboardData(
     .where(where)
     .groupBy(workOrders.type);
 
+  // Jointure externe : les contrôles sans réponse restent visibles et
+  // alimentent l'indicateur "non renseigné" au lieu de disparaître.
   const controlRows = await db
     .select({ result: checklistResponses.result, count: countExpression })
-    .from(checklistResponses)
-    .innerJoin(checklistItems, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .from(checklistItems)
     .innerJoin(checklists, eq(checklistItems.checklistId, checklists.id))
     .innerJoin(workOrders, eq(checklists.workOrderId, workOrders.id))
-    .where(where)
+    .leftJoin(checklistResponses, eq(checklistResponses.checklistItemId, checklistItems.id))
+    .where(and(where, ne(checklistItems.applicabilityStatus, "skipped")))
     .groupBy(checklistResponses.result);
 
-  const controlResults: ChecklistResultCounts = {
-    total: 0,
-    conforme: 0,
-    nonConforme: 0,
-    nonApplicable: 0,
-    nonTeste: 0,
-    pending: 0,
-  };
-  for (const row of controlRows) {
-    controlResults.total += row.count;
-    if (row.result === "conforme") controlResults.conforme += row.count;
-    else if (row.result === "non_conforme") controlResults.nonConforme += row.count;
-    else if (row.result === "non_applicable") controlResults.nonApplicable += row.count;
-    else if (row.result === "non_teste") controlResults.nonTeste += row.count;
-    else controlResults.pending += row.count;
-  }
+  const controlResults = buildControlResults(controlRows);
 
   const anomalyConditions: Array<SQL | undefined> = [
     eq(anomalies.organizationId, actor.organizationId),
     siteScopeCondition(scope, equipment.siteId),
     inArray(anomalies.status, [...openAnomalyStatuses]),
   ];
-  if (filters.fromDate) {
-    anomalyConditions.push(gte(anomalies.detectedAt, new Date(`${filters.fromDate}T00:00:00`)));
+  if (filters.fromDate && filters.toDate) {
+    const detectedFrom = new Date(`${filters.fromDate}T00:00:00.000Z`);
+    const detectedToExclusive = new Date(`${filters.toDate}T00:00:00.000Z`);
+    detectedToExclusive.setUTCDate(detectedToExclusive.getUTCDate() + 1);
+    anomalyConditions.push(gte(anomalies.detectedAt, detectedFrom));
+    anomalyConditions.push(lt(anomalies.detectedAt, detectedToExclusive));
   }
+  if (filters.customerId) anomalyConditions.push(eq(sites.customerId, filters.customerId));
   if (filters.siteId) anomalyConditions.push(eq(equipment.siteId, filters.siteId));
 
   const anomalySeverityRows = await db
     .select({ severity: anomalies.severity, count: countExpression })
     .from(anomalies)
     .innerJoin(equipment, eq(anomalies.equipmentId, equipment.id))
+    .innerJoin(sites, eq(equipment.siteId, sites.id))
     .where(and(...anomalyConditions.filter((condition): condition is SQL => Boolean(condition))))
     .groupBy(anomalies.severity);
 
@@ -164,12 +172,15 @@ export async function getDashboardData(
   const criticalAnomalies =
     anomalySeverityRows.find((row) => row.severity === "critical")?.count ?? 0;
 
+  // Les actions en retard sont un indicateur d'état courant : elles ne sont pas
+  // bornées par la période, mais respectent le client et le site sélectionnés.
   const overdueConditions: Array<SQL | undefined> = [
     eq(anomalies.organizationId, actor.organizationId),
     siteScopeCondition(scope, equipment.siteId),
     inArray(correctiveActions.status, ["planned", "in_progress"]),
     lt(correctiveActions.dueDate, today),
   ];
+  if (filters.customerId) overdueConditions.push(eq(sites.customerId, filters.customerId));
   if (filters.siteId) overdueConditions.push(eq(equipment.siteId, filters.siteId));
 
   const overdueRows = await db
@@ -177,6 +188,7 @@ export async function getDashboardData(
     .from(correctiveActions)
     .innerJoin(anomalies, eq(correctiveActions.anomalyId, anomalies.id))
     .innerJoin(equipment, eq(anomalies.equipmentId, equipment.id))
+    .innerJoin(sites, eq(equipment.siteId, sites.id))
     .where(and(...overdueConditions.filter((condition): condition is SQL => Boolean(condition))));
 
   const recentWorkOrders = await db
@@ -202,7 +214,7 @@ export async function getDashboardData(
     .limit(8);
 
   const upcomingConditions: Array<SQL | undefined> = [
-    where,
+    scopeWhere,
     gte(workOrders.scheduledDate, today),
     inArray(workOrders.status, ["planned", "assigned", "in_progress", "pending_validation"]),
   ];
@@ -267,19 +279,19 @@ export async function getDashboardData(
 
   return {
     kpis: {
-      total,
+      total: completion.total,
       planned: (statusCounts.planned ?? 0) + (statusCounts.assigned ?? 0),
       inProgress: statusCounts.in_progress ?? 0,
       pendingValidation: statusCounts.pending_validation ?? 0,
-      completed,
+      completed: completion.completed,
       openAnomalies,
       criticalAnomalies,
       overdueActions: overdueRows[0]?.count ?? 0,
-      completionRate: completionBase > 0 ? completed / completionBase : 0,
-      conformityRate: conformityRate(controlResults),
-      nonTestedControls: controlResults.nonTeste,
+      completionRate: completion.rate,
+      conformityRate: controlResults.conformityRate,
+      nonTestedControls: controlResults.nonTeste + controlResults.pending,
     },
-    controlResults: { ...controlResults, conformityRate: conformityRate(controlResults) },
+    controlResults,
     statusCounts,
     anomaliesBySeverity: anomalySeverityRows,
     activityCounts: activityRows,

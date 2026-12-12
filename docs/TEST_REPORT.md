@@ -9,7 +9,7 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 13 fichiers, 76 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 15 fichiers, 89 tests réussis | **CONFIRMÉ** |
 | Tests d'intégration | `npm run test:integration` | 10 fichiers, 56 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 30 tests réussis sur Chromium | **CONFIRMÉ** |
@@ -18,7 +18,7 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 76 tests
+## Tests unitaires — 89 tests
 
 ### `tests/unit/permissions.test.ts` — 7 tests
 
@@ -46,9 +46,9 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Modification réservée aux brouillons et versions à corriger.
 - Présence des cinq phases obligatoires.
 
-### `tests/unit/filters.test.ts` — 8 tests
+### `tests/unit/filters.test.ts` — 9 tests
 
-- Période par défaut de 90 jours.
+- Période par défaut de 90 jours, bornée par une date de fin.
 - Période explicite et période « tout l'historique ».
 - Période inconnue ignorée.
 - Validation UUID des filtres client/site.
@@ -56,6 +56,24 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Nettoyage de la recherche.
 - Site invalide rejeté.
 - Troncature d'une recherche trop longue.
+
+### `tests/unit/dashboard-metrics.test.ts` — 7 tests
+
+- Contrôles sans réponse classés « non renseignés ».
+- Contrôle non renseigné jamais compté conforme.
+- Non applicables et non testés exclus du taux de conformité.
+- Taux de conformité nul sans contrôle évalué.
+- Taux de réalisation hors interventions annulées.
+- Taux nul quand tout est annulé.
+- Taux nul sans intervention.
+
+### `tests/unit/seed-guard.test.ts` — 5 tests
+
+- Production explicite refusée.
+- Base Neon sans `APP_ENV=demo` refusée.
+- Branche Neon explicitement DEMO acceptée.
+- Base locale de développement acceptée.
+- Base locale de test acceptée.
 
 ### `tests/unit/validation.test.ts` — 7 tests
 
@@ -121,7 +139,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 
 ### `tests/unit/next-config.test.ts` — 2 tests
 
-- En-têtes de sécurité appliqués à toutes les routes.
+- En-têtes de sécurité appliqués à toutes les routes, dont Content-Security-Policy.
 - En-tête `X-Powered-By` désactivé.
 
 ### `tests/unit/validation-workflow.test.ts` — 6 tests
@@ -259,9 +277,10 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0012_lying_switch.sql` (statuts de revue et cycle de revue) appliquée sur DEV et rejouée sur TEST.
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
-- Incrément 4 des modes opératoires : **76 tests unitaires, 56 tests d'intégration, 30 tests E2E, build 41 routes**.
+- Incrément 4 des modes opératoires : **89 tests unitaires, 56 tests d'intégration, 30 tests E2E, build 41 routes**.
 - E2E incrément 4 rejoué sur Neon preproduction : **30 tests réussis**, dont la recette métier complète et les tests RBAC négatifs.
 - Correctif P0 RBAC : gardes de permission sur toutes les pages de lecture/détail, 4 tests E2E négatifs/positifs. Voir `docs/P0_RBAC_CORRECTION_REPORT.md`.
+- Fiabilisation statistiques, garde-fou du seed, audit non absorbé et CSP : voir `docs/P1_STATS_SEED_SECURITY_REPORT.md`.
 - Recette métier détaillée : `docs/RECETTE_METIER_MODES_OPERATOIRES.md` — validation experte encore requise.
 - Seed DEMO corrigé : suppression préalable des revues de procédure avant les signatures, pour respecter les triggers d'immuabilité.
 - L'écran d'exécution expose le cadrage, les phases, les risques, les mesures de sécurité et les points d'arrêt ; les contrôles sont regroupés par phase.
@@ -270,7 +289,7 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Le snapshot de rapport inclut le cadrage, les phases, les risques et les mesures de sécurité.
 - Les notifications de revue technique, QSE, publication, suspension et archivage sont créées et consultables.
 - La branche Neon de production n'a **pas** été migrée pendant les incréments 1 à 3.
-- La branche Neon `preproduction` a été migrée : **15 migrations**, tables et triggers OK, seed DEMO, E2E **25/25**.
+- La branche Neon `preproduction` a été migrée : **15 migrations**, tables et triggers OK, seed DEMO, E2E **30/30**.
 - Procédure de migration préparée dans `docs/NEON_MIGRATION_INC3.md`.
 - Abstraction de stockage `local`/`s3` testée avec un client S3 mocké, puis contre le bucket Neon réel.
 - Bucket Neon `uxello-documents` créé et privé ; migration réelle **4/4** avec vérification SHA-256.

@@ -15,6 +15,9 @@ describe("en-têtes de sécurité HTTP", () => {
     expect(values["Cross-Origin-Opener-Policy"]).toBe("same-origin");
     expect(values["Permissions-Policy"]).toContain("camera=()");
     expect(values["Strict-Transport-Security"]).toContain("max-age=31536000");
+    expect(values["Content-Security-Policy"]).toContain("default-src 'self'");
+    expect(values["Content-Security-Policy"]).toContain("object-src 'none'");
+    expect(values["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
   });
 
   it("désactive l'en-tête X-Powered-By", () => {

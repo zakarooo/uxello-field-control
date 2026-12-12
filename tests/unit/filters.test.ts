@@ -8,11 +8,21 @@ describe("filtres du tableau de bord", () => {
     const filters = parseDashboardFilters({});
     expect(filters.period).toBe("90");
     expect(filters.fromDate).not.toBeNull();
+    expect(filters.toDate).not.toBeNull();
+  });
+
+  it("borne la période sélectionnée par une date de fin", () => {
+    const filters = parseDashboardFilters({ period: "30" });
+    expect(filters.period).toBe("30");
+    expect(filters.fromDate).not.toBeNull();
+    expect(filters.toDate).not.toBeNull();
+    expect(filters.fromDate! <= filters.toDate!).toBe(true);
   });
 
   it("accepte une période explicite", () => {
     expect(parseDashboardFilters({ period: "30" }).period).toBe("30");
     expect(parseDashboardFilters({ period: "all" }).fromDate).toBeNull();
+    expect(parseDashboardFilters({ period: "all" }).toDate).toBeNull();
   });
 
   it("ignore une période inconnue", () => {
