@@ -689,7 +689,7 @@ export async function getAdminOverview(actor: Actor): Promise<AdminOverview> {
       .leftJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
       .leftJoin(roles, eq(membershipRoles.roleId, roles.id))
       .leftJoin(businessUnits, eq(memberships.businessUnitId, businessUnits.id))
-      .where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.isActive, true)))
+      .where(and(eq(memberships.organizationId, actor.organizationId)))
       .groupBy(users.id, users.name, users.email, users.jobTitle, users.status)
       .orderBy(users.name),
     db

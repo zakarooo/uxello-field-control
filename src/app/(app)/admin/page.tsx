@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { History, ShieldCheck, UserCog, Users } from "lucide-react";
 import {
   Badge,
@@ -8,8 +9,10 @@ import {
   CardTitle,
   EmptyState,
   InlineNotice,
+  LinkButton,
   PageHeader,
 } from "@/components/ui";
+import { SuccessNotice } from "@/components/form-fields";
 import { ROLE_LABELS, formatDateTime } from "@/lib/labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireActor, requirePermission } from "@/server/auth/actor";
@@ -35,9 +38,15 @@ const auditActionLabels: Record<string, string> = {
   download: "Téléchargement",
 };
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const actor = await requireActor();
   requirePermission(actor, PERMISSIONS.ADMIN_MANAGE);
+  const params = await searchParams;
+  const success = Array.isArray(params.success) ? params.success[0] : params.success;
   const overview = await getAdminOverview(actor);
 
   return (
@@ -46,8 +55,15 @@ export default async function AdminPage() {
         eyebrow="Organisation"
         title="Administration"
         description="Comptes, rôles, permissions et journal d'audit de l'organisation de démonstration."
-        actions={<Badge tone="dark">Accès administrateur</Badge>}
+        actions={
+          <>
+            <Badge tone="dark">Accès administrateur</Badge>
+            <LinkButton href="/admin/users/new">Nouvel utilisateur</LinkButton>
+          </>
+        }
       />
+
+      <SuccessNotice message={success} />
 
       <div className="mb-6">
         <InlineNotice tone="info" title="Journal d'audit append-only">
@@ -107,7 +123,12 @@ export default async function AdminPage() {
                   {overview.users.map((user) => (
                     <tr key={user.id} className="transition hover:bg-navy-50/40">
                       <td className="px-5 py-3">
-                        <p className="font-semibold text-navy-950">{user.name}</p>
+                        <Link
+                          href={`/admin/users/${user.id}`}
+                          className="font-semibold text-navy-950 hover:underline"
+                        >
+                          {user.name}
+                        </Link>
                         <p className="mt-0.5 text-xs text-muted">{user.email}</p>
                         <p className="mt-0.5 text-[10px] text-muted">{user.jobTitle ?? "—"}</p>
                       </td>
@@ -115,7 +136,11 @@ export default async function AdminPage() {
                       <td className="px-5 py-3 text-xs text-muted">{user.businessUnits}</td>
                       <td className="px-5 py-3">
                         <Badge tone={user.status === "active" ? "success" : "neutral"}>
-                          {user.status === "active" ? "Actif" : user.status}
+                          {user.status === "active"
+                            ? "Actif"
+                            : user.status === "suspended"
+                              ? "Suspendu"
+                              : user.status}
                         </Badge>
                       </td>
                     </tr>

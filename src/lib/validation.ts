@@ -329,6 +329,33 @@ export const anomalySeverityRuleFormSchema = z.object({
   isActive: checkbox,
 });
 
+const managedPassword = z
+  .string()
+  .min(10, "Mot de passe : 10 caractères minimum")
+  .max(128, "Mot de passe trop long");
+
+export const userCreateFormSchema = z.object({
+  name: z.string().trim().min(2, "Nom trop court").max(120),
+  email: z.string().trim().toLowerCase().email("E-mail invalide").max(190),
+  jobTitle: optionalText,
+  businessUnitId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  password: managedPassword,
+  status: z.enum(["active", "suspended"]).default("active"),
+});
+
+export const userUpdateFormSchema = z.object({
+  userId: z.string().trim().min(1, "Utilisateur invalide").max(64),
+  name: z.string().trim().min(2, "Nom trop court").max(120),
+  jobTitle: optionalText,
+  businessUnitId: uuid.optional().or(z.literal("")).transform((value) => value || null),
+  status: z.enum(["active", "suspended"]),
+});
+
+export const userPasswordResetFormSchema = z.object({
+  userId: z.string().trim().min(1, "Utilisateur invalide").max(64),
+  password: managedPassword,
+});
+
 export const allowedMimeTypes = [
   "application/pdf",
   "image/jpeg",
