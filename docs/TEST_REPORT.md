@@ -9,16 +9,18 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 16 fichiers, 96 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 18 fichiers, 113 tests réussis | **CONFIRMÉ** |
 | Tests d'intégration | `npm run test:integration` | 11 fichiers, 66 tests réussis | **CONFIRMÉ** |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 32 tests réussis sur Chromium | **CONFIRMÉ** |
 | E2E Neon | `npm run test:e2e:neon` | 32 tests réussis sur Neon preproduction (Postgres + S3) | **CONFIRMÉ** |
+| Sauvegarde/restauration | `npm run test:backup` | 56 tables et 15 migrations vérifiées | **CONFIRMÉ** local |
+| Sonde de santé | `npm run healthcheck` | OK sur préproduction, migrations 15 | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 96 tests
+## Tests unitaires — 113 tests
 
 ### `tests/unit/permissions.test.ts` — 7 tests
 
@@ -84,6 +86,29 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Identifiant requis pour la mise à jour.
 - Mise à jour valide avec statut suspendu.
 - Réinitialisation de mot de passe validée.
+
+### `tests/unit/backup-utils.test.ts` — 11 tests
+
+- URL PostgreSQL analysée sans exposer le mot de passe.
+- URL non PostgreSQL refusée.
+- Nom de dump stable et assaini.
+- Écarts de comptes de lignes détectés.
+- `--confirm` obligatoire.
+- Production refusée.
+- Cible hors liste blanche refusée.
+- Cible identique à la source refusée.
+- Nom de base évoquant la production refusé.
+- Cible Neon refusée sans autorisation.
+- Restauration explicite sur la base de test acceptée.
+
+### `tests/unit/healthcheck.test.ts` — 6 tests
+
+- Service sain accepté.
+- Base indisponible signalée.
+- Stockage inconnu signalé.
+- Écart de migrations signalé.
+- Contrôle des migrations facultatif.
+- Sonde sans nombre de migrations acceptée.
 
 ### `tests/unit/validation.test.ts` — 7 tests
 
@@ -258,8 +283,8 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 ## Tests E2E — 32 tests
 
 - 2 tests d'exploitation :
-  - sonde `GET /api/health` : base et stockage disponibles ;
-  - en-têtes de sécurité HTTP sur une page publique.
+  - sonde `GET /api/health` : base, latence, stockage, migrations et uptime disponibles ;
+  - en-têtes de sécurité HTTP et CSP sur une page publique.
 - 5 tests d'authentification et de tableau de bord.
 - 2 tests de patrimoine et documents privés.
 - 2 tests d'exécution terrain :
@@ -303,9 +328,11 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0012_lying_switch.sql` (statuts de revue et cycle de revue) appliquée sur DEV et rejouée sur TEST.
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
-- Incrément 4 des modes opératoires : **96 tests unitaires, 66 tests d'intégration, 32 tests E2E, build 41 routes**.
+- Incrément 4 des modes opératoires : **113 tests unitaires, 66 tests d'intégration, 32 tests E2E, build 41 routes**.
 - E2E incrément 4 rejoué sur Neon preproduction : **32 tests réussis**, dont la recette métier complète, les tests RBAC et l'administration des utilisateurs.
 - Administration des utilisateurs/rôles : création locale, rôles, sites, suspension, réinitialisation de mot de passe et audit transactionnel. Voir `docs/P1_ADMIN_USERS_REPORT.md`.
+- Sauvegarde/restauration : drill local réussi, 56 tables et 15 migrations comparées. Voir `docs/P1_BACKUP_SUPERVISION_REPORT.md`.
+- Supervision : `/api/health` enrichi (latence, migrations, uptime) et sonde `npm run healthcheck` validée sur préproduction. Runbook : `docs/EXPLOITATION.md`.
 - Correctif P0 RBAC : gardes de permission sur toutes les pages de lecture/détail, 4 tests E2E négatifs/positifs. Voir `docs/P0_RBAC_CORRECTION_REPORT.md`.
 - Fiabilisation statistiques, garde-fou du seed, audit non absorbé et CSP : voir `docs/P1_STATS_SEED_SECURITY_REPORT.md`.
 - Recette métier détaillée : `docs/RECETTE_METIER_MODES_OPERATOIRES.md` — validation experte encore requise.

@@ -182,6 +182,8 @@ Les comptes et données sont **entièrement fictifs**.
 - [Correctif P0 — RBAC des pages](docs/P0_RBAC_CORRECTION_REPORT.md)
 - [P1 — Statistiques, seed, audit et CSP](docs/P1_STATS_SEED_SECURITY_REPORT.md)
 - [P1 — Administration des utilisateurs et rôles](docs/P1_ADMIN_USERS_REPORT.md)
+- [P1 — Sauvegarde, restauration et supervision](docs/P1_BACKUP_SUPERVISION_REPORT.md)
+- [Exploitation — sauvegarde, restauration et supervision](docs/EXPLOITATION.md)
 - [Préparation migration Neon](docs/NEON_MIGRATION_INC3.md)
 
 ## Avertissements

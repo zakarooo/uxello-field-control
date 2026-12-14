@@ -6,10 +6,13 @@ test.describe("exploitation", () => {
     expect(response.status()).toBe(200);
     const body = (await response.json()) as {
       status: string;
-      checks: { database: string; storage: string };
+      checks: { database: string; databaseLatencyMs: number | null; migrations: number | null; storage: string };
+      uptimeSeconds: number;
     };
     expect(body.status).toBe("ok");
     expect(body.checks.database).toBe("ok");
+    expect(body.checks.databaseLatencyMs).toBeGreaterThanOrEqual(0);
+    expect(body.uptimeSeconds).toBeGreaterThan(0);
     expect(["local", "s3"]).toContain(body.checks.storage);
     expect(response.headers()["cache-control"]).toBe("no-store");
   });

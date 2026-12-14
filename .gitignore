@@ -25,6 +25,7 @@ pgadmin/
 # Stockage privé et artefacts locaux
 var/
 uploads/
+backups/
 
 # Tests
 coverage/

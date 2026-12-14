@@ -54,7 +54,7 @@ Enfin, les **statistiques** ne sont pas encore fiables : la page `/stats` réuti
 | `npm run check:ecc` | **OK** |
 | `npm run typecheck` | **OK** |
 | `npm run lint` | **OK** |
-| `npm run test:unit` | **16 fichiers, 96 tests réussis** |
+| `npm run test:unit` | **18 fichiers, 113 tests réussis** |
 | `npm audit --omit=dev` | **4 vulnérabilités modérées** transitives |
 | Intégration / E2E / build | **NON REJOUÉS** pendant l'audit pour ne pas modifier la base TEST ni les artefacts |
 
@@ -107,7 +107,7 @@ Dernière campagne documentée : 56 tests d'intégration, 26 tests E2E locaux, 2
 | Exports / PDF | PARTIEL | PDF d'intervention uniquement | CSV/Excel, filtres rapports, PDF/A | P2 |
 | Notifications | CONFIRMÉ | Notifications applicatives, compteur, lecture | E-mail/push, préférences | P2 |
 | API / SI | ABSENT | Aucune API publique, aucun SSO | API versionnée, OpenAPI, OIDC/SAML, SCIM | P1 |
-| Exploitation production | PARTIEL | Préproduction validée, production non migrée | Sauvegarde, supervision, CI/CD, migration | P1 |
+| Exploitation production | PARTIEL | Sauvegarde/restauration drillées et sonde enrichie ; ordonnanceur, offsite, alerting et migration production restent à faire | Planifier les dumps, brancher l'alerting, CI/CD, migrer la production | P1 |
 
 ---
 
@@ -226,8 +226,8 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 |---|---|---|
 | CRUD utilisateur/rôle — **CORRIGÉ** | Administration locale livrée : création, rôles, sites, suspension, réinitialisation, audit transactionnel | P1 |
 | Pas de SSO/MFA/SCIM | better-auth email/mot de passe uniquement | P1 |
-| Pas de sauvegarde/restauration testée | aucune procédure automatisée ; PITR non testé | P1 |
-| Pas de supervision/alerting | seule sonde `/api/health` | P1 |
+| Sauvegarde/restauration — **PARTIEL** | Dump vérifié SHA-256, drill et garde-fous livrés (`npm run test:backup`) ; ordonnanceur, offsite et PITR Neon non testés | P1 |
+| Supervision — **PARTIEL** | `/api/health` enrichi (latence, migrations, uptime) et sonde `npm run healthcheck` ; alerting externe à brancher | P1 |
 | Pas d'antivirus sur les fichiers | validation MIME/magic bytes seulement (`s3.ts:54-68`) | P1 |
 | Audit parfois absorbé — **CORRIGÉ** | L'échec d'audit fait désormais échouer l'action (`procedures.ts:96-113`, `catalog.ts:105-122`) ; atomicité transactionnelle encore à faire | P2 |
 | Seed production insuffisamment gardé — **CORRIGÉ** | Garde-fou `scripts/seed-guard.ts` : production refusée, Neon sans `APP_ENV=demo` refusé, tests unitaires | P1 |
@@ -259,7 +259,7 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 - `check:ecc` : OK.
 - `typecheck` : OK.
 - `lint` : OK.
-- `test:unit` : 16 fichiers, **96 tests réussis**.
+- `test:unit` : 18 fichiers, **113 tests réussis**.
 - `npm audit --omit=dev` : 4 vulnérabilités modérées.
 
 ### Non rejoués pendant l'audit
@@ -386,8 +386,8 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 2. **Statistiques non fiables — CORRIGÉ** : bornes de période, contrôles non renseignés et filtres client/site corrigés, tests unitaires ajoutés (`docs/P1_STATS_SEED_SECURITY_REPORT.md`). Effort moyen.
 3. **Pas de SSO/MFA/SCIM** : incompatible avec une intégration SI sérieuse. Effort élevé.
 4. **Pas d'API publique/OpenAPI/webhooks** : intégration SI impossible en l'état. Effort élevé.
-5. **Sauvegarde/restauration non testées** : risque de perte de données. Effort moyen.
-6. **Supervision/alerting absents** : aucune détection d'incident. Effort moyen.
+5. **Sauvegarde/restauration — PARTIEL** : dump vérifié, drill 56 tables et garde-fous livrés ; planification, stockage offsite et drill PITR restent à faire. Voir `docs/P1_BACKUP_SUPERVISION_REPORT.md`.
+6. **Supervision — PARTIEL** : sonde enrichie et healthcheck livrés ; alerting externe à brancher. Voir `docs/EXPLOITATION.md`.
 7. **Antivirus absent** : upload de fichiers non scannés. Effort moyen.
 8. **Rétention/DPO absents** : pas de politique de conservation/export/suppression. Effort moyen.
 9. **Seed production insuffisamment gardé — CORRIGÉ** : garde-fou `scripts/seed-guard.ts`, `APP_ENV=demo` requis sur Neon, 5 tests unitaires. Effort faible.
@@ -474,7 +474,7 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 2. ✅ **Sécuriser l'exploitation** : garde du seed, audit non absorbé et CSP faits le 12 décembre 2026 ; rate limiting restant.
 3. ✅ **Fiabiliser les statistiques** : bornes de période, contrôles non renseignés et filtres corrigés, tests ajoutés ; KPI de tendance restant.
 4. ✅ **Administration locale des utilisateurs/rôles** livrée le 12 décembre 2026 ; SSO/SCIM encore à préparer.
-5. **Sauvegarde/restauration** testées + supervision/alerting.
+5. ✅ **Sauvegarde/restauration** drillées et **sonde de supervision** livrée le 14 décembre 2026 ; planification, offsite et alerting restant.
 6. **CI/CD** : typecheck, lint, unit, intégration, E2E, audit dépendances.
 7. **API versionnée/OpenAPI** et contrat d'intégration DSI.
 8. **SSO/MFA** et provisioning.
@@ -506,7 +506,7 @@ Le socle métier et la préproduction : authentification, périmètres, clients/
 
 ### 2. Qu'est-ce qui reste à développer ?
 
-L'API d'intégration, le SSO/MFA/SCIM, le libre-service mot de passe, les exports, la gestion documentaire avancée, l'édition des anomalies/actions correctives, le mode hors ligne, la timeline, la supervision et les sauvegardes.
+L'API d'intégration, le SSO/MFA/SCIM, le libre-service mot de passe, les exports, la gestion documentaire avancée, l'édition des anomalies/actions correctives, le mode hors ligne, la timeline, l'ordonnancement des sauvegardes offsite, l'alerting et la migration production.
 
 ### 3. Qu'est-ce qui doit être corrigé ?
 
