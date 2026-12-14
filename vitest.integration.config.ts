@@ -17,5 +17,17 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     reporters: ["default"],
+    coverage: {
+      provider: "v8",
+      include: [
+        "src/server/services/**/*.ts",
+        "src/server/auth/**/*.ts",
+        "src/server/audit.ts",
+      ],
+      reporter: ["text", "json-summary", "html"],
+      reportsDirectory: "coverage/integration",
+      // Pas de seuil bloquant : la couverture d'intégration est publiée comme
+      // indicateur de progrès, les seuils bloquants portent sur les tests unitaires.
+    },
   },
 });

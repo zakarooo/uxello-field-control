@@ -54,7 +54,7 @@ Enfin, les **statistiques** ne sont pas encore fiables : la page `/stats` réuti
 | `npm run check:ecc` | **OK** |
 | `npm run typecheck` | **OK** |
 | `npm run lint` | **OK** |
-| `npm run test:unit` | **18 fichiers, 113 tests réussis** |
+| `npm run test:unit` | **21 fichiers, 131 tests réussis** |
 | `npm audit --omit=dev` | **4 vulnérabilités modérées** transitives |
 | Intégration / E2E / build | **NON REJOUÉS** pendant l'audit pour ne pas modifier la base TEST ni les artefacts |
 
@@ -107,7 +107,7 @@ Dernière campagne documentée : 56 tests d'intégration, 26 tests E2E locaux, 2
 | Exports / PDF | PARTIEL | PDF d'intervention uniquement | CSV/Excel, filtres rapports, PDF/A | P2 |
 | Notifications | CONFIRMÉ | Notifications applicatives, compteur, lecture | E-mail/push, préférences | P2 |
 | API / SI | ABSENT | Aucune API publique, aucun SSO | API versionnée, OpenAPI, OIDC/SAML, SCIM | P1 |
-| Exploitation production | PARTIEL | Sauvegarde/restauration drillées et sonde enrichie ; ordonnanceur, offsite, alerting et migration production restent à faire | Planifier les dumps, brancher l'alerting, CI/CD, migrer la production | P1 |
+| Exploitation production | PARTIEL | Sauvegarde/restauration drillées, sonde enrichie, CI/CD fournie ; ordonnanceur, offsite, alerting et migration production restent à faire | Planifier les dumps, brancher l'alerting, activer la CI, migrer la production | P1 |
 
 ---
 
@@ -259,28 +259,27 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 - `check:ecc` : OK.
 - `typecheck` : OK.
 - `lint` : OK.
-- `test:unit` : 18 fichiers, **113 tests réussis**.
+- `test:unit` : 21 fichiers, **131 tests réussis**.
 - `npm audit --omit=dev` : 4 vulnérabilités modérées.
 
 ### Non rejoués pendant l'audit
 
 - Tests d'intégration : dernière campagne documentée **56 tests**.
-- Tests E2E : dernière campagne documentée **26 tests** locaux et **26/26** préproduction.
-- Build : dernière compilation documentée **41 routes**.
-- Aucun test de charge, de sécurité applicative, d'accessibilité ou de restauration.
+- Tests E2E : **32 tests** locaux et **32/32** préproduction.
+- Build : **41 routes**.
+- Sauvegarde/restauration : drill de 56 tables réussi.
+- Couverture : seuils unitaires bloquants, couverture d'intégration publiée.
 
-### Manques
+### Manques restants
 
-- Pas de rapport de couverture configuré dans `vitest.config.ts`.
-- Pas de tests de calcul des statistiques.
-- Pas de tests négatifs de permission sur les pages de lecture (le P0 serait détecté).
+- Couverture d'intégration non bloquante et faible sur `catalog`, `quality`, `portfolio`.
 - Pas de tests de concurrence sur les anomalies/procédures.
-- Pas de tests de sauvegarde/restauration.
 - Pas de tests de performance.
 - Pas de tests d'accessibilité (axe).
 - E2E Chromium uniquement.
+- Pas de SAST, SBOM ni scan de dépendances bloquant.
 
-**Statut : bonne base de tests, mais couverture non mesurée et angles morts critiques.**
+**Statut : couverture mesurée et seuils unitaires en place ; angles morts restants sur l'intégration et la performance.**
 
 ---
 
@@ -392,8 +391,8 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 8. **Rétention/DPO absents** : pas de politique de conservation/export/suppression. Effort moyen.
 9. **Seed production insuffisamment gardé — CORRIGÉ** : garde-fou `scripts/seed-guard.ts`, `APP_ENV=demo` requis sur Neon, 5 tests unitaires. Effort faible.
 10. **Audit absorbé — CORRIGÉ** : l'échec d'audit fait échouer l'action ; transaction mutations + audit encore à ajouter. Effort faible.
-11. **CI/CD absent** : pas de pipeline automatisé. Effort moyen.
-12. **Couverture de tests non mesurée** : pas de seuils, pas de tests stats/RBAC/concurrence. Effort moyen.
+11. **CI/CD — PARTIEL** : workflow GitHub Actions fourni et commande `npm run ci` livrée ; workflow non exécuté faute de dépôt distant, aucun déploiement. Effort moyen.
+12. **Couverture — PARTIEL** : seuils unitaires bloquants (90,88 % statements) et couverture d'intégration publiée (61,05 %) ; modules `catalog`, `quality`, `portfolio` à renforcer. Effort moyen.
 13. **Migration production et déploiement non réalisés** : préproduction seulement. Effort moyen.
 
 ### P2 — Important
@@ -475,7 +474,7 @@ La navigation masque ces entrées selon les permissions (`src/lib/navigation.ts:
 3. ✅ **Fiabiliser les statistiques** : bornes de période, contrôles non renseignés et filtres corrigés, tests ajoutés ; KPI de tendance restant.
 4. ✅ **Administration locale des utilisateurs/rôles** livrée le 12 décembre 2026 ; SSO/SCIM encore à préparer.
 5. ✅ **Sauvegarde/restauration** drillées et **sonde de supervision** livrée le 14 décembre 2026 ; planification, offsite et alerting restant.
-6. **CI/CD** : typecheck, lint, unit, intégration, E2E, audit dépendances.
+6. ✅ **CI/CD** : workflow GitHub Actions et couverture à seuils livrés le 14 décembre 2026 ; déploiement et SAST restant.
 7. **API versionnée/OpenAPI** et contrat d'intégration DSI.
 8. **SSO/MFA** et provisioning.
 9. **Antivirus, rétention, DPO**.
@@ -523,7 +522,7 @@ La crédibilité des statistiques, la clarté des pages denses, le parcours de d
 3. Refaire le service statistiques et ses tests.
 4. ✅ Administration locale des utilisateurs/rôles livrée le 12 décembre 2026 ; SSO/SCIM à préparer.
 5. Mettre en place sauvegarde/restauration et supervision.
-6. Ajouter CI/CD et couverture de tests.
+6. ✅ CI/CD et couverture de tests livrés le 14 décembre 2026, workflow à activer sur un dépôt distant.
 7. Concevoir l'API versionnée/OpenAPI avec la DSI.
 8. Préparer SSO/MFA/SCIM.
 9. Traiter antivirus, rétention et DPO.

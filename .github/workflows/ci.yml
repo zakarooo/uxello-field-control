@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Vérifications
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: uxello_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      APP_ENV: test
+      BETTER_AUTH_URL: http://localhost:3100
+      # Valeur de CI uniquement, sans usage en production.
+      BETTER_AUTH_SECRET: ci-only-secret-not-for-production-0123456789abcdef
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/uxello_ci
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/uxello_ci
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/uxello_ci_test
+      TEST_APP_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/uxello_ci_test
+      DEMO_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/uxello_ci_demo
+      STORAGE_DRIVER: local
+      CI: "true"
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Créer les bases de test et de démonstration
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d uxello_ci -v ON_ERROR_STOP=1 -c "CREATE DATABASE uxello_ci_test;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d uxello_ci -v ON_ERROR_STOP=1 -c "CREATE DATABASE uxello_ci_demo;"
+
+      - name: Écrire .env.local
+        run: |
+          cat > .env.local <<EOF
+          APP_ENV=$APP_ENV
+          BETTER_AUTH_URL=$BETTER_AUTH_URL
+          BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET
+          DATABASE_URL=$DATABASE_URL
+          MIGRATION_DATABASE_URL=$MIGRATION_DATABASE_URL
+          TEST_DATABASE_URL=$TEST_DATABASE_URL
+          TEST_APP_DATABASE_URL=$TEST_APP_DATABASE_URL
+          DEMO_DATABASE_URL=$DEMO_DATABASE_URL
+          STORAGE_DRIVER=$STORAGE_DRIVER
+          EOF
+
+      - name: Appliquer les migrations
+        run: npm run db:migrate
+
+      - name: Charger les données de démonstration
+        run: npm run db:seed
+
+      - name: Vérifications, couverture et build
+        run: npm run ci
+
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests E2E
+        run: npm run test:e2e
+
+      - name: Publier les rapports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-ci
+          path: |
+            coverage
+            playwright-report
+            test-results
+          retention-days: 7

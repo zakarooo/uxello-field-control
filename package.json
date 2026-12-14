@@ -29,6 +29,7 @@
     "storage:migrate": "tsx scripts/migrate-storage.ts --apply",
     "test": "npm run test:unit",
     "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage && tsx scripts/test-db-setup.ts && vitest run --config vitest.integration.config.ts --coverage",
     "test:integration": "tsx scripts/test-db-setup.ts && vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:neon": "node --env-file=.env.neon.local node_modules/@playwright/test/cli.js test",
@@ -37,6 +38,7 @@
     "restore": "tsx scripts/restore.ts",
     "healthcheck": "tsx scripts/healthcheck.ts",
     "check:ecc": "node scripts/check-ecc-pilot.mjs",
+    "ci": "npm run check:ecc && npm run typecheck && npm run lint && npm run test:coverage && npm run build",
     "verify": "npm run check:ecc && npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e"
   },
   "dependencies": {
@@ -61,6 +63,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "18.0.10",
     "drizzle-kit": "0.31.11",
     "eslint": "10.16.0",

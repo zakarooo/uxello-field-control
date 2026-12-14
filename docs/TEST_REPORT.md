@@ -9,18 +9,22 @@ Environnement : Windows, Node.js 22.19.0, PostgreSQL 15.18 (cluster isolé, port
 |---|---|---|---|
 | TypeScript strict | `npm run typecheck` | Aucune erreur | **CONFIRMÉ** |
 | Lint | `npm run lint` | Aucune erreur, aucun avertissement | **CONFIRMÉ** |
-| Tests unitaires | `npm run test:unit` | 18 fichiers, 113 tests réussis | **CONFIRMÉ** |
+| Tests unitaires | `npm run test:unit` | 21 fichiers, 131 tests réussis | **CONFIRMÉ** |
 | Tests d'intégration | `npm run test:integration` | 11 fichiers, 66 tests réussis | **CONFIRMÉ** |
+| Couverture unitaire | `npm run test:coverage` | 90,88 % statements, 77,21 % branches | **CONFIRMÉ** |
+| Couverture intégration | `npm run test:coverage` | 61,05 % statements, 48,26 % branches | **CONFIRMÉ**, sans seuil |
 | Build production | `npm run build` | Compilation réussie, 41 routes | **CONFIRMÉ** |
 | Tests E2E | `npm run test:e2e` | 32 tests réussis sur Chromium | **CONFIRMÉ** |
 | E2E Neon | `npm run test:e2e:neon` | 32 tests réussis sur Neon preproduction (Postgres + S3) | **CONFIRMÉ** |
 | Sauvegarde/restauration | `npm run test:backup` | 56 tables et 15 migrations vérifiées | **CONFIRMÉ** local |
 | Sonde de santé | `npm run healthcheck` | OK sur préproduction, migrations 15 | **CONFIRMÉ** |
 | Chaîne complète | `npm run verify` | Typecheck + lint + tests + build + E2E réussis | **CONFIRMÉ** |
+| Intégration locale | `npm run ci` | ECC + typecheck + lint + couverture + build | **CONFIRMÉ** |
+| Workflow GitHub Actions | `.github/workflows/ci.yml` | YAML validé | **FOURNI**, non exécuté |
 
 La base TEST est réinitialisée avant chaque campagne d'intégration (schémas `public` et `drizzle` supprimés, migrations rejouées depuis zéro). La base DEV DEMO est réinitialisée avec `npm run db:seed` avant les E2E.
 
-## Tests unitaires — 113 tests
+## Tests unitaires — 131 tests
 
 ### `tests/unit/permissions.test.ts` — 7 tests
 
@@ -109,6 +113,31 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Écart de migrations signalé.
 - Contrôle des migrations facultatif.
 - Sonde sans nombre de migrations acceptée.
+
+### `tests/unit/utils.test.ts` — 3 tests
+
+- Fusion des classes truthy.
+- Ignorance de null, undefined et false.
+- Chaîne vide sans valeur.
+
+### `tests/unit/labels.test.ts` — 8 tests
+
+- Libellé connu, inconnu ou absent.
+- Résolution des rôles.
+- Dates valides et invalides.
+- Pourcentages et nombres au format français.
+- Tailles de fichier.
+- Initiales.
+- Ajout de jours sans mutation.
+
+### `tests/unit/navigation.test.ts` — 7 tests
+
+- Aucune section sans permission.
+- Tableau de bord et statistiques filtrés.
+- Intervention visible avec une permission affectée.
+- Administration visible avec `admin:manage`.
+- Navigation mobile limitée à cinq entrées prioritaires.
+- Permissions respectées en mobile.
 
 ### `tests/unit/validation.test.ts` — 7 tests
 
@@ -328,11 +357,12 @@ Les E2E s'exécutent sur un serveur de production isolé (port 3100 par défaut)
 - Migration `0012_lying_switch.sql` (statuts de revue et cycle de revue) appliquée sur DEV et rejouée sur TEST.
 - Migration `0013_procedure_workflow_guards.sql` (suspension et reprise) appliquée sur DEV et rejouée sur TEST.
 - Migration `0014_procedure_suspension_guard_fix.sql` (correction du garde de suspension) appliquée sur DEV et rejouée sur TEST.
-- Incrément 4 des modes opératoires : **113 tests unitaires, 66 tests d'intégration, 32 tests E2E, build 41 routes**.
+- Incrément 4 des modes opératoires : **131 tests unitaires, 66 tests d'intégration, 32 tests E2E, build 41 routes**.
 - E2E incrément 4 rejoué sur Neon preproduction : **32 tests réussis**, dont la recette métier complète, les tests RBAC et l'administration des utilisateurs.
 - Administration des utilisateurs/rôles : création locale, rôles, sites, suspension, réinitialisation de mot de passe et audit transactionnel. Voir `docs/P1_ADMIN_USERS_REPORT.md`.
 - Sauvegarde/restauration : drill local réussi, 56 tables et 15 migrations comparées. Voir `docs/P1_BACKUP_SUPERVISION_REPORT.md`.
 - Supervision : `/api/health` enrichi (latence, migrations, uptime) et sonde `npm run healthcheck` validée sur préproduction. Runbook : `docs/EXPLOITATION.md`.
+- CI/CD et couverture : seuils unitaires bloquants, couverture d'intégration publiée, workflow GitHub Actions fourni. Voir `docs/P1_CI_COVERAGE_REPORT.md` et `docs/CI_CD.md`.
 - Correctif P0 RBAC : gardes de permission sur toutes les pages de lecture/détail, 4 tests E2E négatifs/positifs. Voir `docs/P0_RBAC_CORRECTION_REPORT.md`.
 - Fiabilisation statistiques, garde-fou du seed, audit non absorbé et CSP : voir `docs/P1_STATS_SEED_SECURITY_REPORT.md`.
 - Recette métier détaillée : `docs/RECETTE_METIER_MODES_OPERATOIRES.md` — validation experte encore requise.

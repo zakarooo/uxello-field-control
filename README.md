@@ -183,6 +183,8 @@ Les comptes et données sont **entièrement fictifs**.
 - [P1 — Statistiques, seed, audit et CSP](docs/P1_STATS_SEED_SECURITY_REPORT.md)
 - [P1 — Administration des utilisateurs et rôles](docs/P1_ADMIN_USERS_REPORT.md)
 - [P1 — Sauvegarde, restauration et supervision](docs/P1_BACKUP_SUPERVISION_REPORT.md)
+- [P1 — CI/CD et couverture de tests](docs/P1_CI_COVERAGE_REPORT.md)
+- [CI/CD et couverture](docs/CI_CD.md)
 - [Exploitation — sauvegarde, restauration et supervision](docs/EXPLOITATION.md)
 - [Préparation migration Neon](docs/NEON_MIGRATION_INC3.md)
 
