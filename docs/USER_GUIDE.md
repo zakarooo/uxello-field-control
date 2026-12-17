@@ -122,7 +122,7 @@ Les utilisateurs habilités peuvent :
 - ajouter des photos ;
 - terminer la saisie et envoyer l'intervention en attente de validation.
 
-La terminaison est bloquée si un contrôle obligatoire, une mesure, une photo ou une signature requise manque, ou si un point d'arrêt bloquant reste ouvert.
+La terminaison est bloquée si un contrôle obligatoire, une mesure ou une signature requise manque (la photo reste optionnelle), ou si un point d'arrêt bloquant reste ouvert.
 
 ## Validation, signature et rapports (lot 5)
 

@@ -65,7 +65,7 @@ test.describe("fiches intelligentes", () => {
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.innerWidth + 1);
   });
 
-  test("la clôture est refusée sans photo et signature obligatoires", async ({ page }) => {
+  test("la clôture est refusée sans signature obligatoire, photo non bloquante", async ({ page }) => {
     await login(page, "technicien@demo.local");
     await page.goto(EXECUTION_URL);
 
@@ -79,7 +79,7 @@ test.describe("fiches intelligentes", () => {
 
     await page.getByRole("button", { name: /Terminer et envoyer/ }).click();
     await page.waitForLoadState("networkidle");
-    await expect(page.getByText(/photo.*obligatoire|signature.*requise/i)).toBeVisible();
+    await expect(page.getByText(/signature.*requise/i)).toBeVisible();
   });
 
   test("trace une demande de fiche manquante sans sélection arbitraire", async ({ page }) => {

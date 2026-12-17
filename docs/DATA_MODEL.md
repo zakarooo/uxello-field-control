@@ -107,7 +107,7 @@ Applicabilité d'un contrôle : `applicable`, `pending`, `skipped`. Un contrôle
 
 Aucun seuil réglementaire n'est fourni par défaut. Un seuil non validé ne permet pas de calculer une conformité.
 
-La clôture est refusée côté serveur s'il manque un résultat obligatoire applicable, une mesure requise, une photo requise, une signature requise, si un point d'arrêt bloquant n'est pas levé ou si une anomalie critique reste ouverte.
+La clôture est refusée côté serveur s'il manque un résultat obligatoire applicable, une mesure requise, une signature requise (la photo est optionnelle), si un point d'arrêt bloquant n'est pas levé ou si une anomalie critique reste ouverte.
 
 ## Qualité et sécurité
 

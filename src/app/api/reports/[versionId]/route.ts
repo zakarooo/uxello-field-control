@@ -45,7 +45,7 @@ export async function GET(
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${report.reportNumber}-v${report.versionNumber}.pdf"`,
+      "Content-Disposition": `attachment; filename="${report.reportNumber}-v${report.versionNumber}.pdf"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

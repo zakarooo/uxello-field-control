@@ -381,11 +381,10 @@ describe("génération intelligente des checklists", () => {
     const blockers = await getWorkOrderClosureBlockers(organizationId, fixture.workOrderId);
     expect(blockers.missingResults).toBe(1);
     expect(blockers.missingMeasurements).toBe(0);
-    expect(blockers.missingPhotos).toBe(0);
     expect(blockers.missingSignatures).toBe(0);
   });
 
-  it("bloque la clôture pour mesure, photo et signature obligatoires manquantes", async () => {
+  it("bloque la clôture pour mesure et signature obligatoires manquantes, sans bloquer sur la photo", async () => {
     const organizationId = await createOrganization();
     const categoryId = await addCategory(organizationId, "NEED");
     const fixture = await createWorkOrderFixture([{ categoryId }], [], organizationId);
@@ -414,7 +413,6 @@ describe("génération intelligente des checklists", () => {
     const blockers = await getWorkOrderClosureBlockers(organizationId, fixture.workOrderId);
     expect(blockers.missingResults).toBe(0);
     expect(blockers.missingMeasurements).toBe(1);
-    expect(blockers.missingPhotos).toBe(1);
     expect(blockers.missingSignatures).toBe(1);
   });
 

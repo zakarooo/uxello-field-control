@@ -255,7 +255,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
 - Idempotence sur une intervention multi-équipements.
 - Contrôle conditionnel marqué non applicable selon l'état de l'équipement.
 - Blocage de clôture tant qu'un contrôle obligatoire n'a pas de résultat.
-- Blocage de clôture pour mesure, photo et signature obligatoires manquantes.
+- Blocage de clôture pour mesure et signature obligatoires manquantes ; photo non bloquante.
 - Absence de blocage pour un contrôle non applicable par règle.
 - Traçabilité d'une demande de fiche pour un équipement sans checklist.
 - Interdiction de deux anomalies liées à la même réponse de contrôle (index unique).
@@ -321,7 +321,7 @@ La base TEST est réinitialisée avant chaque campagne d'intégration (schémas 
   - refus d'exécution d'une intervention non affectée.
 - 3 tests de fiches intelligentes :
   - mobile 390 px avec commentaire proposé, photo et lien anomalie prérempli ;
-  - clôture refusée sans photo et signature obligatoires ;
+  - clôture refusée sans signature obligatoire, photo non bloquante ;
   - demande de fiche manquante tracée sans sélection arbitraire de procédure.
 - 2 tests de référentiel et génération de checklist.
 - 1 test de notifications : accès à la boîte de réception depuis la barre supérieure.

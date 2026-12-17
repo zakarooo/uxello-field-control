@@ -605,7 +605,6 @@ export type ClosureBlockers = {
   blockingStopPoints: number;
   missingResults: number;
   missingMeasurements: number;
-  missingPhotos: number;
   missingSignatures: number;
   nonConformingWithoutAnomaly: number;
   openCriticalAnomalies: number;
@@ -621,9 +620,6 @@ export function closureBlockerMessages(blockers: ClosureBlockers): string[] {
       : null,
     blockers.missingMeasurements > 0
       ? `${blockers.missingMeasurements} mesure(s) obligatoire(s) manquante(s)`
-      : null,
-    blockers.missingPhotos > 0
-      ? `${blockers.missingPhotos} photo(s) obligatoire(s) manquante(s)`
       : null,
     blockers.missingSignatures > 0
       ? `${blockers.missingSignatures} signature(s) requise(s) manquante(s)`
@@ -675,7 +671,6 @@ export async function getWorkOrderClosureBlockers(
       id: checklistItems.id,
       isMandatory: checklistItems.isMandatory,
       requiresMeasurement: checklistItems.requiresMeasurement,
-      requiresPhoto: checklistItems.requiresPhoto,
       requiresSignature: checklistItems.requiresSignature,
       responseId: checklistResponses.id,
       responseResult: checklistResponses.result,
@@ -694,7 +689,7 @@ export async function getWorkOrderClosureBlockers(
     .map((item) => item.responseId)
     .filter((id): id is string => Boolean(id));
 
-  const [measurementRows, photoRows, signatureRows] = await Promise.all([
+  const [measurementRows, signatureRows] = await Promise.all([
     responseIds.length
       ? db
           .select({ checklistResponseId: measurements.checklistResponseId })
@@ -703,18 +698,6 @@ export async function getWorkOrderClosureBlockers(
             and(
               eq(measurements.workOrderId, workOrderId),
               inArray(measurements.checklistResponseId, responseIds),
-            ),
-          )
-      : [],
-    responseIds.length
-      ? db
-          .select({ checklistResponseId: checklistResponseAttachments.checklistResponseId })
-          .from(checklistResponseAttachments)
-          .innerJoin(attachments, eq(checklistResponseAttachments.attachmentId, attachments.id))
-          .where(
-            and(
-              inArray(checklistResponseAttachments.checklistResponseId, responseIds),
-              sql`${attachments.mimeType} LIKE 'image/%'`,
             ),
           )
       : [],
@@ -733,7 +716,6 @@ export async function getWorkOrderClosureBlockers(
   ]);
 
   const measured = new Set(measurementRows.map((row) => row.checklistResponseId));
-  const photographed = new Set(photoRows.map((row) => row.checklistResponseId));
   const signed = new Set(signatureRows.map((row) => row.documentId));
 
   const criticalAnomalies = await db
@@ -774,13 +756,7 @@ export async function getWorkOrderClosureBlockers(
         item.responseId &&
         !measured.has(item.responseId),
     ).length,
-    missingPhotos: coverage.filter(
-      (item) =>
-        item.responseResult !== null &&
-        item.requiresPhoto &&
-        item.responseId &&
-        !photographed.has(item.responseId),
-    ).length,
+
     missingSignatures: coverage.filter(
       (item) =>
         item.responseResult !== null &&

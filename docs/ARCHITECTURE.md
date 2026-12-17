@@ -148,7 +148,7 @@ Le rôle `uxello_app` ne possède que `SELECT` et `INSERT` sur `audit_logs`. Un 
 - Réponses upsertées par point de contrôle, avec justification obligatoire pour `NON_APPLICABLE` et `NON_TESTE`.
 - Mesures rattachées à une réponse et à un équipement ; résultat calculé uniquement si un seuil validé existe, sinon `indeterminate`.
 - Photos et documents rattachés à une réponse via `checklist_response_attachments`, avec validation de format, taille, SHA-256 et audit.
-- Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire applicable, une mesure requise, une photo requise ou une signature requise manque, si un point d'arrêt bloquant reste ouvert ou si une anomalie critique est encore ouverte.
+- Terminaison : `in_progress` → `pending_validation`, bloquée si un contrôle obligatoire applicable, une mesure requise ou une signature requise manque (la photo reste optionnelle), si un point d'arrêt bloquant reste ouvert ou si une anomalie critique est encore ouverte.
 - La validation finale, les signatures et la clôture sont livrées au lot 5.
 
 ## Qualité et sécurité (lot 4)

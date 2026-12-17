@@ -30,7 +30,7 @@ Périmètre : génération automatique par équipement, règles conditionnelles,
 | Pièces jointes de mesure | Justificatif rattaché à la mesure | **CONFIRMÉ** |
 | Pièces jointes d'anomalie | Upload et téléchargement authentifié | **CONFIRMÉ** |
 | Pièces jointes d'action corrective | Upload et téléchargement authentifié | **CONFIRMÉ** |
-| Blocage de clôture | Contrôles obligatoires, mesures, photos, signatures, points d'arrêt, anomalies critiques | **CONFIRMÉ** |
+| Blocage de clôture | Contrôles obligatoires, mesures, signatures, points d'arrêt, anomalies critiques (photo optionnelle) | **CONFIRMÉ** |
 | UX mobile | Vue 390 px testée, boutons de résultat, progression, photos caméra, liste des contrôles restants | **CONFIRMÉ** |
 | Tests demandés | Unitaires, intégration et E2E exécutés | **CONFIRMÉ** |
 

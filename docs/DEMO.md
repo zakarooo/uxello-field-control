@@ -71,7 +71,7 @@ Ouvrir <http://localhost:3000>. Mot de passe commun : `Demo!2026`.
 6. **Photo** : ajouter une photo (ou un document) et vérifier son affichage.
 7. **Anomalie préremplie** : sur un contrôle non conforme, ouvrir le lien « Déclarer une anomalie » et constater le titre, la description, la gravité et la priorité proposés.
 8. **Anti-doublon** : revenir sur le contrôle et constater que la déclaration renvoie vers l'anomalie déjà liée.
-9. **Blocage** : tenter de terminer avec un contrôle, une mesure, une photo ou une signature obligatoire manquante.
+9. **Blocage** : tenter de terminer avec un contrôle, une mesure ou une signature obligatoire manquante ; vérifier que l'absence de photo ne bloque pas.
 10. **Terminaison** : sur une intervention complète, terminer et constater le passage en attente de validation.
 
 ## Scénario 7 — Fiche manquante et matrice de gravité (4 minutes)
