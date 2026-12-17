@@ -6,11 +6,13 @@ permission:
   edit: deny
   bash:
     "*": deny
-    "git status*": allow
-    "git diff*": allow
-    "git log*": allow
-    "rg *": allow
-    "grep *": allow
+    "git -c core.fsmonitor=false status": allow
+    "git -c core.fsmonitor=false status --short": allow
+    "git diff --no-ext-diff --no-textconv --stat": allow
+    "git --no-pager log --oneline -n 20": allow
+    "git show --no-ext-diff --no-textconv --stat": allow
+    "git -c core.fsmonitor=false ls-files": allow
+    "git rev-parse HEAD": allow
   webfetch: deny
   websearch: deny
   task: deny
@@ -18,9 +20,19 @@ permission:
   external_directory: deny
   read:
     "*": allow
+    ".env": deny
+    ".env.*": deny
     "*.env": deny
     "*.env.*": deny
-    ".env*": deny
+    ".env.example": allow
+    "*.env.example": allow
+    ".env.*.example": allow
+    ".pgdata/**": deny
+    "var/**": deny
+    "backups/**": deny
+    "*.pem": deny
+    "*.key": deny
+    "*id_rsa*": deny
 ---
 Tu es **UXELLO-DATABASE**, spécialiste PostgreSQL, Drizzle et migrations.
 
