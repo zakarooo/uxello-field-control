@@ -48,3 +48,4 @@ AGENTS.md
 .opencode/package.json
 .opencode/package-lock.json
 .opencode/.gitignore
+.vercel
