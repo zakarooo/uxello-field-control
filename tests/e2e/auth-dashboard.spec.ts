@@ -17,7 +17,7 @@ test.describe("authentification et tableau de bord", () => {
     await login(page, "admin@demo.local");
 
     await expect(page.getByRole("heading", { name: "Tableau de bord", exact: true })).toBeVisible();
-    await expect(page.getByText("Prototype indépendant — données et procédures fictives").first()).toBeVisible();
+    await expect(page.getByText("données et procédures fictives").first()).toBeVisible();
     await expect(page.getByText("Maintenance préventive du réseau sprinkler")).toBeVisible();
     await expect(page.getByText("Défaut de supervision sur la centrale SSI").first()).toBeVisible();
 

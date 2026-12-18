@@ -62,7 +62,7 @@ export function Brand({
               isLight ? "text-navy-200" : "text-muted",
             )}
           >
-            Prototype indépendant
+            
           </p>
         </div>
       )}

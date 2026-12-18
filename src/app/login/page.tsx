@@ -41,7 +41,7 @@ export default async function LoginPage() {
             <Brand variant="light" />
             <div className="mt-16 max-w-lg">
               <p className="text-xs font-bold uppercase tracking-[0.24em] text-brand-300">
-                Prototype de démonstration
+                Espace de démonstration
               </p>
               <h1 className="mt-4 text-balance text-4xl font-bold leading-tight tracking-tight xl:text-5xl">
                 Piloter, contrôler et tracer les interventions incendie.
@@ -84,7 +84,7 @@ export default async function LoginPage() {
           </div>
 
           <div className="relative mt-12 border-t border-white/10 pt-5 text-[10px] leading-5 text-navy-400">
-            Prototype indépendant — données et procédures fictives. Les procédures, seuils et
+            Données et procédures fictives. Les procédures, seuils et
             données présentés sont fictifs et doivent être validés par des experts compétents.
           </div>
         </section>
@@ -112,7 +112,7 @@ export default async function LoginPage() {
             <LoginForm />
 
             <p className="mt-8 text-center text-[10px] leading-5 text-muted">
-              Vision FIELD CONTROL · Prototype indépendant — données et procédures fictives.
+              Vision FIELD CONTROL · Données et procédures fictives.
             </p>
           </div>
         </section>

@@ -4,11 +4,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Vision FIELD CONTROL — Prototype indépendant",
+    default: "Vision FIELD CONTROL",
     template: "%s · Vision FIELD CONTROL",
   },
   description:
-    "Prototype indépendant de gestion, contrôle et validation des interventions de protection incendie. Données et procédures fictives.",
+    "Gestion, contrôle et validation des interventions de protection incendie. Données et procédures fictives.",
   applicationName: "Vision FIELD CONTROL",
   robots: { index: false, follow: false },
 };

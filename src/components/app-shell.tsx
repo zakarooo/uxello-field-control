@@ -48,7 +48,7 @@ export function AppShell({
             <div className="page-container py-6 lg:py-8">{children}</div>
           </main>
           <footer className="border-t border-line bg-surface px-4 py-4 pb-24 text-center text-[10px] leading-5 text-muted lg:pb-4">
-            Vision FIELD CONTROL · Prototype indépendant — données et procédures fictives ·
+            Vision FIELD CONTROL · Données et procédures fictives ·
             Procédures et seuils à valider par des experts métier.
           </footer>
         </div>
