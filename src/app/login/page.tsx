@@ -84,7 +84,7 @@ export default async function LoginPage() {
           </div>
 
           <div className="relative mt-12 border-t border-white/10 pt-5 text-[10px] leading-5 text-navy-400">
-            Prototype indépendant – non affilié à Uxello ou VINCI Energies. Les procédures, seuils et
+            Prototype indépendant — données et procédures fictives. Les procédures, seuils et
             données présentés sont fictifs et doivent être validés par des experts compétents.
           </div>
         </section>
@@ -112,7 +112,7 @@ export default async function LoginPage() {
             <LoginForm />
 
             <p className="mt-8 text-center text-[10px] leading-5 text-muted">
-              UXELLO FIELD CONTROL · Prototype indépendant – non affilié à Uxello ou VINCI Energies.
+              Vision FIELD CONTROL · Prototype indépendant — données et procédures fictives.
             </p>
           </div>
         </section>

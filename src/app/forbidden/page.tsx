@@ -32,7 +32,7 @@ export default function ForbiddenPage() {
           </div>
         </div>
         <p className="mt-8 text-[10px] leading-5 text-muted">
-          Prototype indépendant – non affilié à Uxello ou VINCI Energies.
+          Prototype indépendant — données et procédures fictives.
         </p>
       </main>
     </div>

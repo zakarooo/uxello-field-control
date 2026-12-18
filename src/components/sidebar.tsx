@@ -128,7 +128,7 @@ export function Sidebar({
           </div>
         </div>
         <p className="mt-3 text-[9px] leading-4 text-navy-500">
-          Prototype indépendant – non affilié à Uxello ou VINCI Energies. Données fictives.
+          Prototype indépendant — données et procédures fictives.
         </p>
       </div>
     </aside>

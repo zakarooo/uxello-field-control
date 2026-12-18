@@ -4,12 +4,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "UXELLO FIELD CONTROL — Prototype indépendant",
-    template: "%s · UXELLO FIELD CONTROL",
+    default: "Vision FIELD CONTROL — Prototype indépendant",
+    template: "%s · Vision FIELD CONTROL",
   },
   description:
-    "Prototype indépendant de gestion, contrôle et validation des interventions de protection incendie. Non affilié à Uxello ou VINCI Energies.",
-  applicationName: "UXELLO FIELD CONTROL",
+    "Prototype indépendant de gestion, contrôle et validation des interventions de protection incendie. Données et procédures fictives.",
+  applicationName: "Vision FIELD CONTROL",
   robots: { index: false, follow: false },
 };
 

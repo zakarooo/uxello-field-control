@@ -46,7 +46,7 @@ export function Brand({
               isLight ? "text-brand-200" : "text-brand-600",
             )}
           >
-            Uxello
+            Vision
           </p>
           <p
             className={cn(

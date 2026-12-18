@@ -50,7 +50,7 @@ function formatDateTime(value: string | null): string {
 export async function buildReportPdf(snapshot: ReportSnapshot): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   document.setTitle(`Rapport ${snapshot.reportNumber}`);
-  document.setAuthor("UXELLO FIELD CONTROL — démonstration fictive");
+  document.setAuthor("Vision FIELD CONTROL — démonstration fictive");
   document.setSubject(`Rapport d'intervention ${snapshot.workOrder.reference}`);
 
   const regular = await document.embedFont(StandardFonts.Helvetica);
@@ -110,7 +110,7 @@ export async function buildReportPdf(snapshot: ReportSnapshot): Promise<Uint8Arr
       height: 34,
       color: navy,
     });
-    page.drawText("UXELLO FIELD CONTROL", {
+    page.drawText("Vision FIELD CONTROL", {
       x: MARGIN,
       y: PAGE_HEIGHT - 22,
       size: 10,
